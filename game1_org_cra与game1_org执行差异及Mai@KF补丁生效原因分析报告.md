@@ -268,3 +268,128 @@ Enigma 原生 `RC4_KSA` (`RVA 0x52F378`) 使用 Delphi `register` 调用约定�
 
 1. **避免在 Enigma `VM_B` (`RVA 0x62CA54`) 内部长期挂硬件断点**：原版实测在 `VM_B` 挂条件硬件断点累计命中 3,163 次后，会触发 Enigma 内部保护告警弹窗 `The Enigma Protector: Internal Protection Error, please contact to author!`；改在 `Mai@KF.dll` 侧回调（`mai+0xFE66`/`0xFEDF`/`0xD4E0`/`0xEFA0`/`0xFE00`）设硬件断点可稳定、零干扰地完整复现全链路。
 2. **关于本地运行 `game1_org_cra.exe`**：若需直接在当前目录脱离调试器正常启动 `game1_org_cra.exe`，仅需确保同目录存在与当前补丁版 EXE 同名加 `.org` 后缀的原版备份文件（即 `game1_org_cra.exe.org`，内容等同 `game1_org.exe`），无需修改 `Mai@KF.dll` 的 `0x111CD` 守卫字节。
+
+
+## 八、实操指南：在 x32dbg 中手工下断观察 `0x8ED66033` 与 `EP_RegLoadAndCheckKey`
+
+### 8.1 先理清关键关系（避免踩坑）
+
+在 `game1_org.exe` / `game1_org_cra.exe` 的解码后 Enigma 运行时（节 8，`main + 0x4E3000`，大小 `0x742000`）中，**共有两处代码会把令牌 `0x8ED66033` 压入栈顶并进入 `VM_B` (`main + 0x62CA54`)**：
+
+| 站点 | 相对节 8 偏移 | 相对主模块 RVA | 指令实测 | 何时执行 |
+|---|---:|---:|---|---|
+| **站点 1：导出函数 `EP_RegLoadAndCheckKey`** | `0x63D196` → `0x6481BC` | **`main + 0xB20196`** → `main + 0xB2B1BC` | `lea esp, [esp-4]; mov ah, ah; jmp main+0xB2B1BC` → `mov dword ptr [esp], 0x8ED66033` → 进入 `VM_B` | **原版不会自然调用**；仅在补丁版中由 `Mai@KF.dll!sub_1000FF50` 主动调用，用来动态探测令牌值 `0x8ED66033` |
+| **站点 2：Enigma 内部许可校验直调点** | `0x6599AC` | **`main + 0xB3C9AC`** | `68 33 60 D6 8E` (`push 0x8ED66033`)<br/>`E9 9E 00 AF FF` (`jmp main+0x62CA54`) | **原版与补丁版在正式启动校验时都会命中此站点**（正是该调用决定是否放行解密 5 个游戏节） |
+
+> **三个必须遵守的下断原则**：
+> 1. **一律使用硬件执行断点（`bphws <addr>, x`），不要用 `F2` 软件断点（`INT3`）**：节 8 在 EXE 入口点（`main + 0xE41634`）尚未解压，软件断点会被解压覆盖，且可能触发 Enigma 代码完整性校验；硬件执行断点不受自解压覆盖影响。
+> 2. **不要在 `VM_B` (`main + 0x62CA54`) 上挂条件硬件断点 `[esp]==8ED66033`**：`VM_B` 会先被其他 VM 块命中 3,163+ 次，会导致 Enigma 触发 `Internal Protection Error`；直接断在精确调用点 `main + 0xB3C9AC` 或 `Mai@KF.dll` 回调即可 **1 次精准命中、零反调试干扰**。
+> 3. **确保 ScyllaHide 已隐藏 `IsDebuggerPresent`**：否则 `Mai@KF.dll` 会在 `DllMain` (`mai+0x11DA6`) 检测到调试器并直接返回，不会安装任何钩子。
+
+---
+
+### 8.2 场景一：在原版 `game1_org.exe` 中手工观察 `0x8ED66033`（验证原版真实返回 `EAX = 0`）
+
+1. 用 x32dbg 打开 `game1_org.exe`，运行并停在**入口点**（`main + 0xE41634`，可通过 `Symbols` 面板或表达式 `mod.main()` 确认本轮主模块基址，例如 `0x00D60000`）。
+2. 在 x32dbg 底部命令栏输入，对**内部校验直调点**下硬件执行断点：
+   ```text
+   bphws mod.main()+0xB3C9AC, x
+   ```
+   *(若想同时查看 `EP_RegLoadAndCheckKey` 导出体，可另加 `bphws mod.main()+0xB20196, x`，但原版正常流程不会命中该导出封装。)*
+3. 按 **`F9`** 运行，几乎瞬间即会精准停在 **`mod.main()+0xB3C9AC`**（无任何中间误断）：
+   - 反汇编窗口可见清晰的两条指令：
+     ```asm
+     push 0x8ED66033
+     jmp  mod.main()+0x62CA54   ; VM_B 入口
+     ```
+   - 此时查看栈顶 **`[esp]`**（例如实测为 `0x7F8127D0`，低 16 位恒为 `0x27D0`），它就是本次 `0x8ED66033` 校验完成后的**返回续接地址**。
+   - *(此时节 8 已完全解压，在反汇编窗口 `Ctrl+G` 输入 `mod.main()+0xB20196` 也可静态浏览 `EP_RegLoadAndCheckKey` 的变异入口及 `mod.main()+0xB2B1BC` 处的 `mov dword ptr [esp], 0x8ED66033`。)*
+4. 观察原版校验返回值：在命令栏给当前栈顶续接地址下硬件执行断点：
+   ```text
+   bphws [esp], x
+   ```
+   *(实测中也可先删掉 `bphwc mod.main()+0xB3C9AC` 再按 `F9`)*
+5. 按 **`F9`** 放行，调试器会停在续接地址（如 `0x7F8127D0`）：
+   - 查看寄存器窗口，实测 **`EAX = 0x00000000`**（未授权失败），随后 Enigma 转入 `"TPUtilWindow"` 激活窗口流程。
+
+---
+
+### 8.3 场景二：在补丁版 `game1_org_cra.exe` + `Mai@KF.dll` 中完整观察探测与续接短路
+
+> **前置准备**：请确保同目录存在与 `game1_org_cra.exe` 配对的 `game1_org_cra.exe.org`（直接复制一份 `game1_org.exe` 改名为 `game1_org_cra.exe.org` 即可），否则程序会在磁盘自校验阶段报 `0x90053001` 提前退出，无法到达“阶段 B”的正式校验。
+
+用 x32dbg 打开 `game1_org_cra.exe` 并停在入口点（此时 `Mai@KF.dll` 已加载完 `DllMain`，可用 `mod.base("mai@kf.dll")` 取得本轮 DLL 基址，下文简写为 `mai`）。
+
+#### 阶段 A：观察 `Mai@KF.dll` 主动探测 `EP_RegLoadAndCheckKey` 捕获 `0x8ED66033`
+
+1. 在命令栏下两个硬件执行断点：
+   ```text
+   bphws mod.base("mai@kf.dll")+0x10386, x
+   bphws mod.base("mai@kf.dll")+0xFE38, x
+   ```
+2. 按 **`F9`**，首先停在 **`mai+0x10386`**（位于 `sub_1000FF50` 尾部，紧接在 Stage 2 给 `VM_A`/`VM_B` 装完 28B 钩子之后）：
+   - 反汇编可见：
+     ```asm
+     mai+0x10386: mov dword ptr [mai+0x10A278], 1   ; 置探测标志 = 1
+     mai+0x10390: call dword ptr [ebp-0x130]        ; 主动调用 EP_RegLoadAndCheckKey()
+     mai+0x10396: mov dword ptr [ebp-0x138], eax
+     mai+0x1039C: mov dword ptr [mai+0x10A278], 0   ; 清探测标志 = 0
+     ```
+   - 查看数据窗口 `[ebp-0x130]`，其值精确等于 **`mod.main()+0xB20196`**（`EP_RegLoadAndCheckKey`）。在 `call dword ptr [ebp-0x130]` 处按 **`F7`** 即可单步跟入 `EP_RegLoadAndCheckKey`，亲眼看到它经 `main+0xB2B1BC` 将 `0x8ED66033` 压栈并跳入已被 Stage 2 挂钩的 `VM_B` (`main+0x62CA54`)。
+3. 继续按 **`F9`**，停在 **`mai+0xFE38`**（`sub_1000FE10` 的探测分支，此时 `[mai+0x10A278] == 1`）：
+   - 反汇编可见：
+     ```asm
+     mai+0xFE38: mov edx, dword ptr [ebp-0x14]      ; edx = saved_esp + 0x24
+     mai+0xFE3B: mov eax, dword ptr [edx]           ; 读出 VM 令牌 -> EAX = 0x8ED66033
+     mai+0xFE3D: mov dword ptr [mai+0x10A27C], eax  ; 记录捕获的许可令牌
+     mai+0xFE42: mov eax, 1                         ; 返回 1 告知 28B 桩直接短路
+     ```
+   - 按两次 **`F8`** 后，即可看到 `EAX = 0x8ED66033` 被写入全局变量 `[mai+0x10A27C]`；继续单步回到 28B 桩，可见 `test eax, eax` 非零后直接执行 `popfd; popad; pop eax; mov eax, 1; ret`，在不执行原校验体的情况下直接把 `EAX=1` 返回给 `mai+0x10396`。
+
+#### 阶段 B：观察正式校验时拦截 `0x8ED66033` 并改写续接点（真正生效点）
+
+4. 清除阶段 A 的两个硬件断点，改下正式拦截断点（**全过程只命中 1 次，零干扰**）：
+   ```text
+   bphwc
+   bphws mod.base("mai@kf.dll")+0xFE66, x
+   bphws mod.base("mai@kf.dll")+0xFEDF, x
+   ```
+   *(可选：同时加上 `bphws mod.main()+0xB3C9AC, x`，就能先停在 Enigma 内部直调点 `push 0x8ED66033; jmp VM_B`，再按 `F9` 立即进入 `mai+0xFE66`，完整串起“Enigma 发起 → Mai@KF 截获”的因果顺序！)*
+5. 按 **`F9`**，停在 **`mai+0xFE66`**（此时 `[mai+0x10A278] == 0` 且当前令牌匹配 `[mai+0x10A27C] == 0x8ED66033`）：
+   - 查看 `[ebp-0x14]` 指向的两个 DWORD（数据窗口 `d [ebp-0x14]`）：
+     - `+0x00`：**`0x8ED66033`**（当前 VM 令牌）
+     - `+0x04`：**原始续接地址**（例如 `0x7EF327D0`，即 Enigma 内部校验完成后的返回点）
+6. 按 **`F9`** 停在 **`mai+0xFEDF`**（`mov dword ptr [edx], eax` 执行前）：
+   - 此时 **`EAX`** 是刚刚 `VirtualAlloc` 分配出来的 **10 字节续接桩地址**（如 `0x047D0000`）；
+   - 在反汇编窗口 `Ctrl+G` 转到 `eax`，可直接看到刚写好的 10 字节代码：
+     ```asm
+     mov eax, 1           ; B8 01 00 00 00
+     jmp <原始续接地址>   ; E9 rel32 -> 0x7EF327D0
+     ```
+   - `EDX` 指向保存原始续接地址的栈槽；按一次 **`F8`** 执行 `mov dword ptr [edx], eax` 后，栈槽已被替换为该 10 字节堆桩，随后 `sub_1000FE10` 返回 `0` 放行 VM 继续完整运行。
+
+#### 阶段 C：终极现场对照——亲眼目睹原版 `EAX = 0` 被改写为 `EAX = 1`
+
+7. 趁现在正停在 **`mai+0xFEDF`**，对当前 `EAX`（10 字节堆桩首地址）下硬件执行断点并清理旧断点：
+   ```text
+   bphwc
+   bphws eax, x
+   ```
+8. 按 **`F9`** 放行，让 Enigma 的 `0x8ED66033` VM 完整跑完并从内部退出跳入 10 字节续接桩：
+   - 调试器停在堆桩第一条指令 **`mov eax, 1`** **执行之前**！
+   - 此时查看寄存器窗口，即可亲眼看到 **`EAX = 0x00000000`**（证明在无注册表许可下，VM 内部原版校验算出的真实结果依然是 `0` 失败）；
+   - 按一次 **`F7`** 执行 `mov eax, 1`，寄存器变为 **`EAX = 0x00000001`**；
+   - 再按一次 **`F7`** 执行 `jmp <原始续接地址>`，控制流带着伪造的 `EAX = 1` 返回 Enigma，顺利跳过激活弹窗进入后续 5 次 32B `RC4_KSA` 节解密！
+
+---
+
+### 8.4 常用 x32dbg 断点速查表
+
+| 观察目标 | 适用样本 | x32dbg 命令栏一键指令 | 命中后重点查看 |
+|---|---|---|---|
+| Enigma 内部直调 `0x8ED66033` | 原版 / 补丁版 | `bphws mod.main()+0xB3C9AC, x` | `push 0x8ED66033; jmp VM_B`；`[esp]` 为续接地址 |
+| 导出函数 `EP_RegLoadAndCheckKey` | 补丁版探测期 | `bphws mod.main()+0xB20196, x` | 经 `main+0xB2B1BC` 压入 `0x8ED66033` 进 `VM_B` |
+| `Mai@KF` 发起主动探测 | 补丁版 | `bphws mod.base("mai@kf.dll")+0x10386, x` | `[ebp-0x130]` = `EP_RegLoadAndCheckKey` 地址 |
+| 探测期捕获并写入 `0x8ED66033` | 补丁版 | `bphws mod.base("mai@kf.dll")+0xFE38, x` | `[edx] == 0x8ED66033` 写入 `[mai+0x10A27C]` |
+| 正式校验匹配 `0x8ED66033` | 补丁版（需 `.org`） | `bphws mod.base("mai@kf.dll")+0xFE66, x` | `[[ebp-0x14]] == 0x8ED66033`，`+4` 为原始续接点 |
+| 续接桩写入栈槽瞬间 | 补丁版（需 `.org`） | `bphws mod.base("mai@kf.dll")+0xFEDF, x` | `eax` = 10B 堆桩（`mov eax,1; jmp orig_cont`），在此 `bphws eax, x` 可抓 `EAX=0→1` |
