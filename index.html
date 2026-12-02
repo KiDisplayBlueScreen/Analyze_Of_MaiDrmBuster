@@ -1,59 +1,1230 @@
 <!DOCTYPE html>
-
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1" name="viewport"/>
-<meta content="MaiDrmBuster 分析资料：HWID 生成算法、补丁执行差异与游戏名称及发售日期清单。" name="description"/>
-<link href="data:," rel="icon"/>
-<title>MaiDrmBuster 分析资料</title>
-<style>
-    :root{color-scheme:light dark;--bg:#f3f5f8;--panel:#fff;--text:#20252d;--muted:#5e6979;--line:#d9dfe7;--accent:#006db6;--tag:#eaf3fa}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
-    a{color:var(--accent);text-underline-offset:4px;overflow-wrap:anywhere}a:focus-visible{outline:3px solid var(--accent);outline-offset:5px;border-radius:3px}
-    .wrap{max-width:1020px;margin:auto;padding:48px 24px 32px}.eyebrow{margin:0 0 12px;color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.12em}
-    h1{font-size:clamp(28px,5vw,42px);line-height:1.3;letter-spacing:-.035em;margin:0 0 16px}header p{max-width:650px;margin:0;color:var(--muted)}h2{font-size:21px;margin:34px 0 16px}h3{font-size:20px;line-height:1.5;margin:12px 0}
-    .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{display:flex;flex-direction:column;padding:25px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
-    .tag{align-self:flex-start;color:var(--accent);background:var(--tag);border-radius:4px;font-size:12px;padding:2px 8px}.card p{margin:0 0 22px;color:var(--muted);font-size:14px}.card .open{margin-top:auto;align-self:flex-start;text-decoration:none;border:1px solid var(--accent);border-radius:6px;padding:8px 14px;font-size:14px;font-weight:600}.open:hover{background:var(--tag)}
-    .reports{margin:0;padding:0;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:12px}.reports li{padding:15px 20px;border-bottom:1px solid var(--line)}.reports li:last-child{border-bottom:0}.reports a{font-size:15px}.reports small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.downloads{margin:15px 0 0;font-size:14px;color:var(--muted)}footer{margin-top:38px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
-    @media(prefers-color-scheme:dark){:root{--bg:#17191d;--panel:#202329;--text:#e4e8ef;--muted:#abb4c2;--line:#353c46;--accent:#76bdeb;--tag:#233647}}
-    @media(max-width:620px){.wrap{padding:28px 16px}.cards{grid-template-columns:1fr;gap:12px}.card{padding:20px}h2{margin-top:28px}.reports li{padding:14px 16px}}
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="description" content="MaiDrmBuster 逆向工程分析资料库：涵盖启动链溯源、Enigma 反调试与 HWID 算法、Mai@KF.dll 补丁机理、执行差异对比及 351 条游戏发售日期清单。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23181b20'/%3E%3Cpath d='M18 20h28v6H24v6h18v6H24v10h-6V20z' fill='%234ec9b0'/%3E%3Ccircle cx='44' cy='44' r='5' fill='%23569cd6'/%3E%3C/svg%3E" />
+  <title>MaiDrmBuster 分析资料 · 逆向工程与清单档案库</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --bg-elev: #161b22;
+      --bg-card: #1b212a;
+      --bg-card-hover: #212834;
+      --bg-soft: #232b36;
+      --border: #2c3543;
+      --border-strong: #3d495c;
+      --text: #e6edf3;
+      --text-secondary: #9aa7b8;
+      --text-muted: #768394;
+      --accent: #58a6ff;
+      --accent-soft: rgba(88, 166, 255, 0.14);
+      --teal: #4ec9b0;
+      --teal-soft: rgba(78, 201, 176, 0.13);
+      --amber: #e2b86b;
+      --amber-soft: rgba(226, 184, 107, 0.14);
+      --purple: #b392f0;
+      --purple-soft: rgba(179, 146, 240, 0.14);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --grid-line: rgba(148, 163, 184, 0.06);
+      --glow-1: rgba(78, 201, 176, 0.16);
+      --glow-2: rgba(88, 166, 255, 0.16);
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Microsoft YaHei", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f6fa;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f9fbfe;
+      --bg-soft: #edf2f7;
+      --border: #dce3ec;
+      --border-strong: #c2cddc;
+      --text: #1b222c;
+      --text-secondary: #4c5868;
+      --text-muted: #6c7888;
+      --accent: #0969da;
+      --accent-soft: rgba(9, 105, 218, 0.09);
+      --teal: #0f7b6c;
+      --teal-soft: rgba(15, 123, 108, 0.10);
+      --amber: #9a6700;
+      --amber-soft: rgba(154, 103, 0, 0.10);
+      --purple: #6f42c1;
+      --purple-soft: rgba(111, 66, 193, 0.10);
+      --shadow: 0 10px 28px rgba(18, 30, 48, 0.07);
+      --grid-line: rgba(15, 23, 42, 0.045);
+      --glow-1: rgba(15, 123, 108, 0.10);
+      --glow-2: rgba(9, 105, 218, 0.10);
+    }
+
+    @media (prefers-color-scheme: light) {
+      html:not([data-theme="dark"]):not([data-theme="light"]) {
+        --bg: #f4f6fa;
+        --bg-elev: #ffffff;
+        --bg-card: #ffffff;
+        --bg-card-hover: #f9fbfe;
+        --bg-soft: #edf2f7;
+        --border: #dce3ec;
+        --border-strong: #c2cddc;
+        --text: #1b222c;
+        --text-secondary: #4c5868;
+        --text-muted: #6c7888;
+        --accent: #0969da;
+        --accent-soft: rgba(9, 105, 218, 0.09);
+        --teal: #0f7b6c;
+        --teal-soft: rgba(15, 123, 108, 0.10);
+        --amber: #9a6700;
+        --amber-soft: rgba(154, 103, 0, 0.10);
+        --purple: #6f42c1;
+        --purple-soft: rgba(111, 66, 193, 0.10);
+        --shadow: 0 10px 28px rgba(18, 30, 48, 0.07);
+        --grid-line: rgba(15, 23, 42, 0.045);
+        --glow-1: rgba(15, 123, 108, 0.10);
+        --glow-2: rgba(9, 105, 218, 0.10);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 84px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 420px at 12% -6%, var(--glow-2), transparent 60%),
+        radial-gradient(760px 380px at 88% 2%, var(--glow-1), transparent 58%),
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: auto, auto, 32px 32px, 32px 32px;
+      color: var(--text);
+      font: 15.5px/1.7 var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+
+    a:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    code,
+    .mono {
+      font-family: var(--mono);
+    }
+
+    /* Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--bg-elev) 82%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand:hover {
+      text-decoration: none;
+      color: var(--accent);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--teal-soft), var(--accent-soft));
+      border: 1px solid var(--border-strong);
+      color: var(--teal);
+      font: 700 13px/1 var(--mono);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+      background: var(--bg-soft);
+      text-decoration: none;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font: 500 13px/1.2 var(--sans);
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+      background: var(--bg-card-hover);
+      text-decoration: none;
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: linear-gradient(160deg, color-mix(in srgb, var(--bg-card) 94%, transparent), color-mix(in srgb, var(--bg-elev) 88%, transparent));
+      padding: 38px 36px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(520px 220px at 95% 10%, var(--teal-soft), transparent 70%);
+    }
+
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.95fr);
+      gap: 28px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 14px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--border));
+      background: var(--teal-soft);
+      color: var(--teal);
+      font: 600 12px/1.4 var(--mono);
+      letter-spacing: 0.06em;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 24%, transparent);
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(28px, 4.2vw, 42px);
+      line-height: 1.22;
+      letter-spacing: -0.03em;
+      font-weight: 750;
+    }
+
+    .hero-desc {
+      margin: 0 0 24px;
+      color: var(--text-secondary);
+      font-size: 15.5px;
+      max-width: 640px;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 14px;
+      border: 1px solid transparent;
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-primary:hover {
+      text-decoration: none;
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: var(--bg-soft);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .btn-secondary:hover {
+      text-decoration: none;
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: translateY(-1px);
+    }
+
+    /* Stats Panel */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .stat-box {
+      padding: 16px 18px;
+      border-radius: var(--radius-md);
+      background: color-mix(in srgb, var(--bg-elev) 76%, var(--bg-soft));
+      border: 1px solid var(--border);
+    }
+
+    .stat-num {
+      display: block;
+      font: 700 26px/1.2 var(--mono);
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .stat-num.accent { color: var(--accent); }
+    .stat-num.teal { color: var(--teal); }
+
+    .stat-label {
+      display: block;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* Section Headings */
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 44px 0 18px;
+      flex-wrap: wrap;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-code {
+      font: 600 12px/1 var(--mono);
+      color: var(--teal);
+      background: var(--teal-soft);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .section-sub {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    /* Pipeline Roadmap */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .step-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 16px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      transition: border-color 0.18s ease, transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .step-card:hover {
+      text-decoration: none;
+      border-color: var(--accent);
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+    }
+
+    .step-idx {
+      font: 700 11.5px/1 var(--mono);
+      color: var(--accent);
+      margin-bottom: 10px;
+      letter-spacing: 0.06em;
+    }
+
+    .step-title {
+      font-size: 15px;
+      font-weight: 680;
+      margin: 0 0 6px;
+      line-height: 1.4;
+    }
+
+    .step-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    .step-arrow {
+      margin-top: auto;
+      padding-top: 10px;
+      font: 600 12px/1 var(--mono);
+      color: var(--teal);
+    }
+
+    /* Featured Cards */
+    .featured-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: var(--shadow);
+      min-width: 0;
+      transition: border-color 0.18s ease, transform 0.18s ease, background-color 0.18s ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font: 600 12px/1.3 var(--mono);
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+    }
+
+    .badge.blue { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 26%, transparent); }
+    .badge.teal { color: var(--teal); background: var(--teal-soft); border-color: color-mix(in srgb, var(--teal) 26%, transparent); }
+    .badge.amber { color: var(--amber); background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 26%, transparent); }
+    .badge.purple { color: var(--purple); background: var(--purple-soft); border-color: color-mix(in srgb, var(--purple) 26%, transparent); }
+
+    .card-meta {
+      font: 500 12px/1 var(--mono);
+      color: var(--text-muted);
+    }
+
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 19px;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      margin: 0 0 16px;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .tech-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    .tech-tags span {
+      font: 500 11.5px/1.2 var(--mono);
+      color: var(--text-muted);
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+
+    .card-actions {
+      margin-top: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 13.5px;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .btn-card:hover {
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+    }
+
+    .link-subtle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 6px 8px;
+      border-radius: 6px;
+    }
+
+    .link-subtle:hover {
+      color: var(--text);
+      background: var(--bg-soft);
+      text-decoration: none;
+    }
+
+    /* Filter Bar + Full Reports List */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      font: 500 13px/1.3 var(--sans);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1 1 220px;
+      max-width: 300px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 8px 12px 8px 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      font: 13.5px/1.4 var(--sans);
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+      font-size: 13px;
+    }
+
+    .report-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      overflow: hidden;
+    }
+
+    .report-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 14px 20px;
+      align-items: center;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.15s ease;
+    }
+
+    .report-item:last-child {
+      border-bottom: 0;
+    }
+
+    .report-item:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .report-item[hidden] {
+      display: none;
+    }
+
+    .report-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .report-title {
+      font-size: 15.5px;
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    .report-title:hover {
+      color: var(--accent);
+    }
+
+    .mini-tag {
+      font: 600 11px/1.2 var(--mono);
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--bg-soft);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .report-summary {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .report-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .empty-state {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Notice + Downloads */
+    .notice-box {
+      margin-top: 26px;
+      padding: 16px 20px;
+      border-radius: var(--radius-md);
+      border: 1px solid color-mix(in srgb, var(--teal) 32%, var(--border));
+      border-left: 4px solid var(--teal);
+      background: var(--teal-soft);
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .notice-box strong {
+      color: var(--text);
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 44px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 980px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+      .pipeline {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .topbar-inner {
+        padding: 10px 16px;
+      }
+      .nav-links {
+        display: none;
+      }
+      .container {
+        padding: 22px 16px 48px;
+      }
+      .hero {
+        padding: 24px 20px;
+        border-radius: 16px;
+      }
+      .featured-grid,
+      .pipeline {
+        grid-template-columns: 1fr;
+      }
+      .report-item {
+        grid-template-columns: 1fr;
+        padding: 16px;
+      }
+      .report-links {
+        justify-content: flex-start;
+      }
+      .search-box {
+        max-width: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
-<div class="wrap">
-<header>
-<p class="eyebrow">ANALYZE OF MAIDRMBUSTER</p>
-<h1>MaiDrmBuster 分析资料</h1>
-<p>在浏览器中阅读算法报告与游戏资料清单，或前往 GitHub 查看 Markdown 原文。</p>
-</header>
-<main>
-<h2>在线阅读</h2>
-<div class="cards">
-<article class="card">
-<span class="tag">HTML · 公开脱敏版</span>
-<h3>HWID 生成算法分析</h3>
-<p>硬件信息采集、CRC32、RC4 与机器码编码流程，附函数地址表及可缩放流程图。数值示例采用合成数据。</p>
-<a class="open" href="Enigma_HWID_Generate_Analyze.html">阅读 HWID 分析 →</a>
-</article>
-<article class="card">
-<span class="tag">HTML · 可搜索清单</span>
-<h3>游戏中日文名与发售日期</h3>
-<p>351 条原始记录，列出中日文名称、版本日期及资料来源，保留待核标记。支持筛选和 CSV 导出。</p>
-<a class="open" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.html">查看游戏清单 →</a>
-</article>
-</div>
-<p class="downloads">表格下载：<a download="" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.csv">游戏名称与发售日期 CSV</a></p>
-<h2>更多分析报告</h2>
-<ul class="reports">
-<li><a href="game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">game1 执行差异与 Mai@KF 补丁生效原因</a><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md" style="font-size:12px;margin-left:12px">Markdown 原文</a><small>补丁机制、RC4 节解密密钥生成链与注册表授权判定。</small></li>
-<li><a href="Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">Mai@KF.dll 逆向分析报告</a><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md" style="font-size:12px;margin-left:12px">Markdown 原文</a></li>
-<li><a href="antidebug-report.html">反调试分析报告</a><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/antidebug-report.md" style="font-size:12px;margin-left:12px">Markdown 原文</a></li>
-<li><a href="reverse-startup-game1-report.html">startup 与 game1 关系分析报告</a><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/reverse-startup-game1-report.md" style="font-size:12px;margin-left:12px">Markdown 原文</a></li>
-<li><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.md">游戏名称与发售日期清单原文</a></li>
-</ul>
-</main>
-<footer><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster">在 GitHub 查看仓库</a> · KiDisplayBlueScreen / Analyze_Of_MaiDrmBuster</footer>
-</div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark">M/</span>
+        <span>Analyze_Of_MaiDrmBuster</span>
+      </a>
+      <nav class="nav-links" aria-label="页面导航">
+        <a href="#pipeline">分析脉络</a>
+        <a href="#featured">核心专题</a>
+        <a href="#catalog">全部资料</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn-ghost" id="themeToggle" type="button" aria-label="切换配色主题">
+          <span id="themeIcon">◐</span>
+          <span id="themeLabel">主题</span>
+        </button>
+        <a class="btn-ghost" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster" target="_blank" rel="noopener">
+          GitHub 仓库 ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-dot"></span>REVERSE ENGINEERING · PUBLIC ARCHIVE</p>
+          <h1 id="hero-title">MaiDrmBuster 分析资料</h1>
+          <p class="hero-desc">
+            围绕目标程序启动链、Enigma 保护与反调试排查、HWID 机器码算法、MaiDrmBuster 脱壳与
+            <code>Mai@KF.dll</code> 校验劫持机制的公开技术档案库，并附 351 条游戏名称与发售日期可搜索清单。
+          </p>
+          <div class="hero-cta">
+            <a class="btn-primary" href="Enigma_HWID_Generate_Analyze.html">开始阅读：HWID 生成算法 →</a>
+            <a class="btn-secondary" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.html">浏览 351 条游戏清单</a>
+            <a class="btn-secondary" download href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.csv">下载 CSV 数据</a>
+          </div>
+        </div>
+
+        <div class="stats-grid" aria-label="档案库统计">
+          <div class="stat-box">
+            <span class="stat-num accent">6</span>
+            <span class="stat-label">在线 HTML 专题与清单</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num teal">351</span>
+            <span class="stat-label">整理记录 · 346 项已核对应</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num">5</span>
+            <span class="stat-label">GitHub Markdown 原文</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num teal">VS Dark</span>
+            <span class="stat-label">支持离线阅读与双主题</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline" aria-labelledby="pipeline-title">
+      <div class="section-head">
+        <h2 id="pipeline-title"><span class="section-code">CHAIN</span>逆向分析脉络</h2>
+        <p class="section-sub">从启动器溯源、调试对抗到算法还原与补丁验证的完整证据链</p>
+      </div>
+      <div class="pipeline">
+        <a class="step-card" href="reverse-startup-game1-report.html">
+          <span class="step-idx">01 · ENTRY</span>
+          <h3 class="step-title">启动链与载荷溯源</h3>
+          <p class="step-desc">验证 <code>startup.exe</code> (NW.js) 与 <code>game1.exe</code> 的 8 字节修补复现关系。</p>
+          <span class="step-arrow">阅读报告 →</span>
+        </a>
+        <a class="step-card" href="antidebug-report.html">
+          <span class="step-idx">02 · DEBUG</span>
+          <h3 class="step-title">反调试保护排查</h3>
+          <p class="step-desc">定位 Enigma <code>ThreadHideFromDebugger</code>，调整 ScyllaHide 策略绕过保护报错。</p>
+          <span class="step-arrow">阅读报告 →</span>
+        </a>
+        <a class="step-card" href="Enigma_HWID_Generate_Analyze.html">
+          <span class="step-idx">03 · CRYPTO</span>
+          <h3 class="step-title">HWID 生成算法</h3>
+          <p class="step-desc">还原 3 项硬件特征 → CRC32 → <code>0x00E0</code> 标志 → RC4 → 20 位机器码链路。</p>
+          <span class="step-arrow">阅读报告 →</span>
+        </a>
+        <a class="step-card" href="Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">
+          <span class="step-idx">04 · PAYLOAD</span>
+          <h3 class="step-title">Mai@KF.dll 逆向</h3>
+          <p class="step-desc">载荷手动 dump、滚动 XOR + LZMA 解密及 <code>mdb.mai</code> 生成与校验劫持原理。</p>
+          <span class="step-arrow">阅读报告 →</span>
+        </a>
+        <a class="step-card" href="game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">
+          <span class="step-idx">05 · DIFF</span>
+          <h3 class="step-title">补丁差异与生效链</h3>
+          <p class="step-desc">对比 <code>game1_org_cra</code> 与原版执行路径，完整追踪 RC4 节解密密钥链。</p>
+          <span class="step-arrow">阅读报告 →</span>
+        </a>
+      </div>
+    </section>
+
+    <section id="featured" aria-labelledby="featured-title">
+      <div class="section-head">
+        <h2 id="featured-title"><span class="section-code">CORE</span>重点专题与数据库</h2>
+        <p class="section-sub">可直接在线阅读带目录侧栏、语法高亮与交互筛选的完整网页版</p>
+      </div>
+      <div class="featured-grid">
+        <article class="card">
+          <div class="card-top">
+            <span class="badge blue">HTML · 公开脱敏版</span>
+            <span class="card-meta">2026-11-30 / 12-02</span>
+          </div>
+          <h3>Enigma HWID 生成算法分析</h3>
+          <p>深入解析硬件信息采集、CRC32 截取、<code>0x00E0</code> 标志位拼接、RC4 加密与自定义 16 字符编码流程，附函数/RVA 地址表及可缩放流程图，示例数值均采用合成数据演算。</p>
+          <div class="tech-tags">
+            <span>Enigma VM</span>
+            <span>CRC32</span>
+            <span>RC4</span>
+            <span>x32dbg MCP</span>
+          </div>
+          <div class="card-actions">
+            <a class="btn-card" href="Enigma_HWID_Generate_Analyze.html">阅读 HWID 分析 →</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-top">
+            <span class="badge teal">HTML · 可搜索清单</span>
+            <span class="card-meta">351 条记录</span>
+          </div>
+          <h3>游戏中日文名与发售日期清单</h3>
+          <p>整理自 <code>mdb_table_parsed.txt</code> 的全部 351 条作品记录，包含中日文标题、原作及对应版本发售日期、VNDB/DLsite 来源依据与待核标记，支持即时过滤与 CSV 导出。</p>
+          <div class="tech-tags">
+            <span>351 Entries</span>
+            <span>VNDB / DLsite</span>
+            <span>实时筛选</span>
+            <span>CSV 导出</span>
+          </div>
+          <div class="card-actions">
+            <a class="btn-card" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.html">查看在线清单 →</a>
+            <a class="link-subtle" download href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.csv">下载 CSV</a>
+            <a class="link-subtle" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.md" target="_blank" rel="noopener">Markdown 原文 ↗</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-top">
+            <span class="badge purple">HTML · 逆向分析</span>
+            <span class="card-meta">2026-09-13</span>
+          </div>
+          <h3>MaiDrmBuster / Mai@KF.dll 逆向分析报告</h3>
+          <p>记录如何手动定位并 dump 每次运行漂移的 <code>MaiDrmBuster.exe</code> 内存载荷，还原特征码生成、补丁组装、<code>mdb.mai</code> 格式、挂钩位置以及滚动 XOR + LZMA 加密明文表结构。</p>
+          <div class="tech-tags">
+            <span>PE Rebuild</span>
+            <span>滚动 XOR</span>
+            <span>LZMA</span>
+            <span>Hook / 校验劫持</span>
+          </div>
+          <div class="card-actions">
+            <a class="btn-card" href="Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">阅读逆向报告 →</a>
+            <a class="link-subtle" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md" target="_blank" rel="noopener">Markdown 原文 ↗</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-top">
+            <span class="badge amber">HTML · 执行差异</span>
+            <span class="card-meta">94 KB 详尽版</span>
+          </div>
+          <h3>game1 执行差异与 Mai@KF 补丁生效原因</h3>
+          <p>逐层对比 <code>game1_org_cra</code> 与 <code>game1_org</code> 的运行差异，梳理补丁机制、RC4 节解密密钥生成链以及注册表授权判定逻辑。</p>
+          <div class="tech-tags">
+            <span>Diff Trace</span>
+            <span>RC4 节解密</span>
+            <span>注册表授权</span>
+          </div>
+          <div class="card-actions">
+            <a class="btn-card" href="game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">阅读差异分析 →</a>
+            <a class="link-subtle" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md" target="_blank" rel="noopener">Markdown 原文 ↗</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="catalog" aria-labelledby="catalog-title">
+      <div class="section-head">
+        <h2 id="catalog-title"><span class="section-code">INDEX</span>全部报告与原始资料索引</h2>
+        <p class="section-sub">支持按专题分类或关键词筛选在线 HTML 与 GitHub Markdown 原文</p>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-pills" role="tablist" aria-label="报告分类">
+          <button class="pill-btn active" type="button" data-filter="all">全部 (6)</button>
+          <button class="pill-btn" type="button" data-filter="crypto">算法与密码学</button>
+          <button class="pill-btn" type="button" data-filter="patch">脱壳与补丁</button>
+          <button class="pill-btn" type="button" data-filter="debug">调试与启动链</button>
+          <button class="pill-btn" type="button" data-filter="data">数据清单</button>
+        </div>
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="searchInput" type="search" placeholder="筛选报告标题或关键词..." aria-label="筛选报告" />
+        </div>
+      </div>
+
+      <ul class="report-list" id="reportList">
+        <li class="report-item" data-category="crypto" data-keywords="hwid enigma crc32 rc4 机器码 算法 脱敏 流程图">
+          <div>
+            <div class="report-title-row">
+              <a class="report-title" href="Enigma_HWID_Generate_Analyze.html">game1_org.exe 机器码（HWID）生成算法分析</a>
+              <span class="mini-tag">HTML · 公开脱敏版</span>
+              <span class="mini-tag">VS Dark</span>
+            </div>
+            <p class="report-summary">三项原始硬件输入采集、CRC32 截取、0x00E0 标志位来源、RC4 加密正文及自定义编码分组，附可缩放流程图与合成演算示例。</p>
+          </div>
+          <div class="report-links">
+            <a class="btn-card" href="Enigma_HWID_Generate_Analyze.html">在线阅读</a>
+          </div>
+        </li>
+
+        <li class="report-item" data-category="patch" data-keywords="game1_org_cra game1_org 执行差异 mai@kf 补丁 rc4 节解密 注册表">
+          <div>
+            <div class="report-title-row">
+              <a class="report-title" href="game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">game1_org_cra 与 game1_org 执行差异及 Mai@KF 补丁生效原因</a>
+              <span class="mini-tag">HTML + MD</span>
+            </div>
+            <p class="report-summary">补丁注入与控制流差异对照、RC4 节解密密钥生成链以及注册表授权校验判定机制分析。</p>
+          </div>
+          <div class="report-links">
+            <a class="btn-card" href="game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">在线阅读</a>
+            <a class="btn-ghost" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md" target="_blank" rel="noopener">Markdown ↗</a>
+          </div>
+        </li>
+
+        <li class="report-item" data-category="patch" data-keywords="maidrmbuster mai@kf.dll 逆向 dump 载荷 滚动 xor lzma mdb.mai 挂钩">
+          <div>
+            <div class="report-title-row">
+              <a class="report-title" href="Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">MaiDrmBuster / Mai@KF.dll 逆向分析报告</a>
+              <span class="mini-tag">HTML + MD</span>
+            </div>
+            <p class="report-summary">MaiDrmBuster 动态载荷转储与 PE 重建步骤、补丁 DLL 挂钩位置、校验劫持原理及滚动 XOR + LZMA 明文表解析方法。</p>
+          </div>
+          <div class="report-links">
+            <a class="btn-card" href="Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">在线阅读</a>
+            <a class="btn-ghost" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md" target="_blank" rel="noopener">Markdown ↗</a>
+          </div>
+        </li>
+
+        <li class="report-item" data-category="debug" data-keywords="反调试 antidebug scyllahide preventthreadcreation threadhidefromdebugger enigma x32dbg">
+          <div>
+            <div class="report-title-row">
+              <a class="report-title" href="antidebug-report.html">game1.exe 调试保护错误与反调试排查报告</a>
+              <span class="mini-tag">HTML + MD</span>
+            </div>
+            <p class="report-summary">追踪 <code>NtSetInformationThread(0x11)</code> 与 Internal Protection Error 触发路径，验证关闭 ScyllaHide <code>PreventThreadCreation</code> 后稳定启动。</p>
+          </div>
+          <div class="report-links">
+            <a class="btn-card" href="antidebug-report.html">在线阅读</a>
+            <a class="btn-ghost" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/antidebug-report.md" target="_blank" rel="noopener">Markdown ↗</a>
+          </div>
+        </li>
+
+        <li class="report-item" data-category="debug" data-keywords="startup game1 nw.js playdrm bosei 来源关系 8字节">
+          <div>
+            <div class="report-title-row">
+              <a class="report-title" href="reverse-startup-game1-report.html">startup.exe 与 game1.exe 来源关系、复现与原理</a>
+              <span class="mini-tag">HTML + MD</span>
+            </div>
+            <p class="report-summary">证实 <code>startup.exe</code> 为受 Enigma 保护的 NW.js PlayDRM 启动器，以及 <code>game1.exe</code> 与 <code>game1.exe.org</code> 间仅 8 字节的精确复现关系。</p>
+          </div>
+          <div class="report-links">
+            <a class="btn-card" href="reverse-startup-game1-report.html">在线阅读</a>
+            <a class="btn-ghost" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/reverse-startup-game1-report.md" target="_blank" rel="noopener">Markdown ↗</a>
+          </div>
+        </li>
+
+        <li class="report-item" data-category="data" data-keywords="mdb_table 游戏 中日文名 发售日期 csv vndb dlsite 351">
+          <div>
+            <div class="report-title-row">
+              <a class="report-title" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.html">mdb_table 游戏中日文名与发售日期清单（351 条）</a>
+              <span class="mini-tag">HTML + MD + CSV</span>
+            </div>
+            <p class="report-summary">支持品牌筛选、日期排序、待核项过滤与 CSV 导出；每条记录保留原始编号、内部标识及 VNDB / DLsite 来源依据。</p>
+          </div>
+          <div class="report-links">
+            <a class="btn-card" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.html">在线清单</a>
+            <a class="btn-ghost" download href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.csv">CSV</a>
+            <a class="btn-ghost" href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.md" target="_blank" rel="noopener">Markdown ↗</a>
+          </div>
+        </li>
+      </ul>
+      <p class="empty-state" id="emptyState" hidden>没有匹配筛选条件的分析资料。</p>
+
+      <aside class="notice-box">
+        <strong>公开阅读边界说明</strong>：本仓库公开版本已对机器敏感特征、原始密钥与本地证据附件进行脱敏或保留合成示例；技术报告保留算法常量、函数 VA/RVA 偏移与已核验分析结论，仅供逆向工程研究与存档参考。
+      </aside>
+    </section>
+
+    <footer>
+      <div>KiDisplayBlueScreen / Analyze_Of_MaiDrmBuster · GitHub Pages 静态档案索引</div>
+      <div class="footer-links">
+        <a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster" target="_blank" rel="noopener">GitHub 仓库主页</a>
+        <a href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.csv" download>CSV 清单下载</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var toggle = document.getElementById("themeToggle");
+      var icon = document.getElementById("themeIcon");
+      var label = document.getElementById("themeLabel");
+      var storageKey = "mai-archive-theme";
+      var modes = ["auto", "dark", "light"];
+
+      function getSavedMode() {
+        try {
+          var v = localStorage.getItem(storageKey);
+          return modes.indexOf(v) !== -1 ? v : "auto";
+        } catch (e) {
+          return "auto";
+        }
+      }
+
+      function applyTheme(mode) {
+        if (mode === "dark" || mode === "light") {
+          root.setAttribute("data-theme", mode);
+        } else {
+          root.removeAttribute("data-theme");
+        }
+        if (mode === "dark") {
+          icon.textContent = "☾";
+          label.textContent = "暗色";
+        } else if (mode === "light") {
+          icon.textContent = "☀";
+          label.textContent = "亮色";
+        } else {
+          icon.textContent = "◐";
+          label.textContent = "跟随系统";
+        }
+      }
+
+      var currentMode = getSavedMode();
+      applyTheme(currentMode);
+
+      toggle.addEventListener("click", function () {
+        var next = modes[(modes.indexOf(currentMode) + 1) % modes.length];
+        currentMode = next;
+        applyTheme(currentMode);
+        try {
+          localStorage.setItem(storageKey, currentMode);
+        } catch (e) {}
+      });
+
+      var filterButtons = document.querySelectorAll(".pill-btn");
+      var searchInput = document.getElementById("searchInput");
+      var items = document.querySelectorAll("#reportList .report-item");
+      var emptyState = document.getElementById("emptyState");
+      var activeFilter = "all";
+
+      function applyFilters() {
+        var query = searchInput.value.trim().toLowerCase();
+        var visibleCount = 0;
+
+        items.forEach(function (item) {
+          var cat = item.getAttribute("data-category") || "";
+          var text = (item.textContent + " " + (item.getAttribute("data-keywords") || "")).toLowerCase();
+          var catMatch = activeFilter === "all" || cat === activeFilter;
+          var queryMatch = !query || text.indexOf(query) !== -1;
+          var show = catMatch && queryMatch;
+          item.hidden = !show;
+          if (show) visibleCount++;
+        });
+
+        emptyState.hidden = visibleCount > 0;
+      }
+
+      filterButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          filterButtons.forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          activeFilter = btn.getAttribute("data-filter") || "all";
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener("input", applyFilters);
+    })();
+  </script>
 </body>
 </html>
