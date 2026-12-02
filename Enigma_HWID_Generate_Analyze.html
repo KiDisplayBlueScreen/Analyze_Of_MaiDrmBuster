@@ -1,1 +1,758 @@
+<!DOCTYPE html>
 
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="dark" name="color-scheme"/><title>game1_org.exe 机器码生成算法分析 · Visual Studio Dark</title><style>
+:root{color-scheme:dark;--bg:#1e1e1e;--surface:#252526;--border:#3c3c3c;--fg:#d4d4d4;--muted:#a7a7a7;--accent:#569cd6}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.9 "Segoe UI","Microsoft YaHei",sans-serif}::selection{background:#264f78;color:#fff}a{color:#9cdcfe;text-decoration:none}a:hover{text-decoration:underline}header{background:var(--surface);border-bottom:1px solid var(--border);padding:30px max(24px,calc((100vw - 1420px)/2))}.overline{color:#9cdcfe;font-size:12px;letter-spacing:1.6px}header h1{font-size:clamp(25px,3vw,36px);line-height:1.5;font-weight:600;margin:10px 0 8px}header p{margin:0;font-size:13px;color:var(--muted)}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:13px;margin-top:17px}.layout{max-width:1480px;margin:auto;display:grid;grid-template-columns:246px minmax(0,1fr);gap:42px;padding:30px 28px 70px}aside{position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow:auto;font-size:13px}.toc-title{font-weight:600;color:#eee;margin:0 0 12px 10px}nav a{display:block;border-left:2px solid transparent;padding:6px 10px;color:var(--muted);line-height:1.6}.level-3{padding-left:24px;font-size:12px}nav a:hover,nav a.active{color:#fff;border-left-color:var(--accent);background:#2a2d2e;text-decoration:none}main{min-width:0}article>h1{display:none}article>h2:first-of-type{margin-top:28px}h2{font-size:23px;line-height:1.5;color:#f1f1f1;font-weight:600;margin:46px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--border)}h3{font-size:18px;line-height:1.6;color:#e7e7e7;margin:30px 0 15px}p{margin:15px 0;overflow-wrap:anywhere}strong{font-weight:650;color:#f2f2f2}li{margin:9px 0}li p{margin:7px 0}code,pre,.legend{font-family:"Cascadia Code",Consolas,"Microsoft YaHei",monospace;font-variant-ligatures:none}.inline-code{font-size:.91em;padding:2px 5px;border-radius:3px;background:#292929;color:#d4d4d4;overflow-wrap:anywhere}.vs-keyword{color:#569cd6}.vs-string{color:#ce9178}.vs-number{color:#b5cea8}.vs-function{color:#dcdcaa}.vs-constant{color:#4fc1ff}.vs-variable{color:#9cdcfe}.vs-comment{color:#6a9955}.vs-type{color:#4ec9b0}.code-block{border:1px solid var(--border);border-radius:5px;overflow:hidden;margin:21px 0;background:#1b1b1b}.code-bar{display:flex;align-items:center;justify-content:space-between;background:#2d2d30;padding:6px 13px;color:#bcbcbc;font:12px/1.6 "Segoe UI",sans-serif}.copy{color:#d4d4d4;background:transparent;border:1px solid #555;border-radius:3px;padding:3px 10px;font:inherit;cursor:pointer}.copy:hover{background:#3c3c3c}.copy:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #75beff;outline-offset:3px}pre{margin:0;padding:18px;overflow-x:auto;font-size:13px;line-height:1.75;tab-size:4}pre code{font:inherit;white-space:pre}.table-scroll{margin:23px 0;border:1px solid var(--border);border-radius:5px;overflow:auto}table{width:100%;min-width:680px;border-collapse:collapse;font-size:14px;line-height:1.8}th,td{padding:12px 15px;text-align:left;vertical-align:top;border-right:1px solid var(--border);border-bottom:1px solid var(--border);overflow-wrap:anywhere}th{background:#2d2d30;color:#eee;font-weight:600}tbody tr:nth-child(even){background:#232323}tr:last-child td{border-bottom:0}th:last-child,td:last-child{border-right:0}blockquote{margin:20px 0;padding:8px 18px;border-left:3px solid var(--accent);background:var(--surface)}footer{margin-top:42px;padding-top:20px;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}.mobile-toc{display:none}
+.flow-card{margin:24px 0;border:1px solid var(--border);border-radius:5px;overflow:hidden;background:#1e1e1e}.flow-toolbar{padding:9px 12px;background:#2d2d30;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:12px}.flow-actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.flow-actions button{font:inherit;border:1px solid #555;border-radius:3px;background:transparent;color:#d4d4d4;padding:3px 9px;cursor:pointer}.flow-actions button:hover{background:#3c3c3c}.flow-actions button:focus-visible{outline:2px solid #75beff;outline-offset:2px}.flow-scroll{overflow:auto;max-height:840px}.report-flow{max-width:none!important;display:block}.flow-card figcaption{border-top:1px solid var(--border);padding:8px 12px;font-size:12px;color:var(--muted)}.diagram-source{font-size:13px;color:var(--muted);margin:12px 0 24px}.diagram-source summary{cursor:pointer}.diagram-source .code-block{margin-top:10px}
+@media(max-width:1000px){.layout{grid-template-columns:205px minmax(0,1fr);gap:25px;padding:25px 20px}body{font-size:15px}}
+@media(max-width:760px){header{padding:23px 18px}.layout{display:block;padding:12px 16px 48px}aside{display:none}.mobile-toc{display:block;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:11px 13px;margin:12px 0 24px}.mobile-toc nav{max-height:60vh;overflow:auto;margin-top:12px}h2{font-size:21px}h3{font-size:18px}pre{font-size:12px;padding:14px}ol,ul{padding-left:23px}.legend{gap:6px 13px}}
+</style><style>.public-redaction-notice{border:1px solid #4ec9b0;border-left:4px solid #4ec9b0;border-radius:6px;padding:14px 18px;margin:18px 0;background:#20322c;color:#d7ece3;line-height:1.8}.public-redaction-notice p{margin:8px 0}.artifact-ref{color:#9ca5af;text-decoration:underline dotted;text-underline-offset:3px}</style></head>
+<body><header><div class="overline">REVERSE ENGINEERING · ANALYSIS REPORT</div><h1>game1_org.exe 机器码生成算法分析</h1><p>2026-11-30 · Visual Studio Dark 配色 · 离线阅读</p><div aria-label="语法高亮图例" class="legend"><span class="vs-keyword">关键字</span><span class="vs-number">数值 / 地址</span><span class="vs-constant">常量</span><span class="vs-string">字符串</span><span class="vs-function">函数</span><span class="vs-variable">变量 / 寄存器</span><span class="vs-comment">注释</span></div></header>
+<div class="layout"><aside><div class="toc-title">报告目录</div><nav aria-label="报告目录"><a class="level-2" href="#section-2">结论</a><a class="level-2" href="#section-3">样本与工具</a><a class="level-3" href="#section-4">导入表证据</a><a class="level-2" href="#section-5">三项原始输入</a><a class="level-3" href="#section-6">输入收集路径</a><a class="level-2" href="#section-7">生成流程、函数偏移与内存归属</a><a class="level-3" href="#section-8">生成流程图</a><a class="level-3" href="#section-9">地址计算口径</a><a class="level-3" href="#section-10">函数与数据地址表</a><a class="level-3" href="#section-11">区段、动态数据与线程栈</a><a class="level-3" href="#section-12">虚拟化入口与动态执行桥</a><a class="level-2" href="#section-13">完整生成算法</a><a class="level-3" href="#section-14">标志位 0x00E0 的来源</a><a class="level-3" href="#section-15">1. 构造正文</a><a class="level-3" href="#section-16">2. 计算前缀校验</a><a class="level-3" href="#section-17">3. RC4 加密正文</a><a class="level-3" href="#section-18">4. 自定义十六进制编码和分组</a><a class="level-2" href="#section-19">复现与验证</a><a class="level-2" href="#section-20">证据、结论与验证路径（Evidence → Finding → Path）</a><a class="level-2" href="#section-21">当前状态与边界</a></nav></aside><main><details class="mobile-toc"><summary>展开报告目录</summary><nav><a class="level-2" href="#section-2">结论</a><a class="level-2" href="#section-3">样本与工具</a><a class="level-3" href="#section-4">导入表证据</a><a class="level-2" href="#section-5">三项原始输入</a><a class="level-3" href="#section-6">输入收集路径</a><a class="level-2" href="#section-7">生成流程、函数偏移与内存归属</a><a class="level-3" href="#section-8">生成流程图</a><a class="level-3" href="#section-9">地址计算口径</a><a class="level-3" href="#section-10">函数与数据地址表</a><a class="level-3" href="#section-11">区段、动态数据与线程栈</a><a class="level-3" href="#section-12">虚拟化入口与动态执行桥</a><a class="level-2" href="#section-13">完整生成算法</a><a class="level-3" href="#section-14">标志位 0x00E0 的来源</a><a class="level-3" href="#section-15">1. 构造正文</a><a class="level-3" href="#section-16">2. 计算前缀校验</a><a class="level-3" href="#section-17">3. RC4 加密正文</a><a class="level-3" href="#section-18">4. 自定义十六进制编码和分组</a><a class="level-2" href="#section-19">复现与验证</a><a class="level-2" href="#section-20">证据、结论与验证路径（Evidence → Finding → Path）</a><a class="level-2" href="#section-21">当前状态与边界</a></nav></details><article><h1 id="section-1">game1_org.exe 机器码生成算法分析</h1><aside class="public-redaction-notice" id="public-redaction-notice"><strong>公开脱敏版 · 2026-12-02</strong><p>真实系统产品密钥、硬盘型号与序列号、用户名、机器码、样本RC4密钥，以及对应CRC、正文和密文均未公开。表格、字节串、流程图及Mermaid源码中的数值统一采用合成输入重新演算；这些演示数据不代表原机或原样本。</p><p>算法、VA/RVA、配置位与字符表保留。历史调试验证结论沿用原报告；本次发布仅验证脱敏示例和文档，不重新执行目标程序。原始内存、输入文件及证据附件未上传。</p></aside>
+<p>原始分析日期：<span class="vs-number">2026</span>-<span class="vs-number">11</span>-<span class="vs-number">30</span>（Asia/Singapore）。公开示例机器码：7F41A-4474A-0FFDA-FE505。该结果由本页合成输入与公开测试密钥计算。</p>
+<h2 id="section-2">结论</h2>
+<p>原始私有资料记录：通过本地x32dbg MCP还原了game1_org.exe的机器码生成路径及0x00E0标志位来源，并以现场捕获、原始代码离线回放和独立实现交叉验证。公开版删除真实输入与输出；下文数值例子改用合成数据独立计算，不能当作原机现场结果。</p>
+<p><strong>核心生成链路</strong>：收集 3 项本机特征 → 分别算 CRC32 并取低 16 位 → 结合配置开关拼接标志位 <code class="inline-code"><span class="vs-number">0x00E0</span></code>（即 <code class="inline-code"><span class="vs-number">0x0020</span> | <span class="vs-number">0x0040</span> | <span class="vs-number">0x0080</span></code>）组成 8 字节正文 → 对正文算 CRC32 并取低 16 位作为 2 字节校验前缀 → 用 16 字节样本密钥对 8 字节正文做 RC4 加密 → 用自定义 16 字符表编码为 20 个字符，每 5 位插入连字符 <code class="inline-code">-</code>。</p>
+<p><strong>关键地址（本轮加载基址 <code class="inline-code"><span class="vs-number">0x00490000</span></code>）</strong>：</p>
+<ul>
+<li>ANSI 机器码生成入口：<code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code>（主模块 RVA <code class="inline-code">+<span class="vs-number">0x5CD0C4</span></code>，主体进入 Enigma VM）</li>
+<li>ANSI 结果静态缓存：<code class="inline-code"><span class="vs-number">0x00A90B44</span></code>（RVA <code class="inline-code">+<span class="vs-number">0x600B44</span></code>）</li>
+<li>Unicode 结果静态缓存：<code class="inline-code"><span class="vs-number">0x00A90C4C</span></code>（RVA <code class="inline-code">+<span class="vs-number">0x600C4C</span></code>）</li>
+</ul>
+<p>分析范围见 <span class="artifact-ref" title="原始私有附件未随公开版发布">scope.md</span>，过程时间线见 <span class="artifact-ref" title="原始私有附件未随公开版发布">timeline.md</span>。全过程仅访问本地调试器、目标进程相关模块与已有资料，未联网注册或生成许可证，也未修改原始 EXE。</p>
+<h2 id="section-3">样本与工具</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>当前调试文件</td>
+<td><code class="inline-code"><span class="vs-string">game1_org.exe</span></code>，x86 PE，7,113,168 字节</td>
+</tr>
+<tr>
+<td>SHA256</td>
+<td><code class="inline-code"><span class="vs-number">53e1fcc42e759f1d8a9e177101a9db73f1edb23250403375cd39ae6c32770f61</span></code></td>
+</tr>
+<tr>
+<td>基址 / 壳入口</td>
+<td><code class="inline-code"><span class="vs-number">0x00490000</span></code> / <code class="inline-code"><span class="vs-number">0x012D1634</span></code></td>
+</tr>
+<tr>
+<td>MCP 服务</td>
+<td><code class="inline-code"><span class="vs-string">http://127.0.0.1:3000/mcp</span></code>（服务报告 <code class="inline-code"><span class="vs-variable">x64dbg</span>-<span class="vs-variable">mcp</span></code>）</td>
+</tr>
+<tr>
+<td>运行时静态副本</td>
+<td><span class="artifact-ref" title="原始私有附件未随公开版发布">enigma_live_00490000.bin</span>，起始 VA <code class="inline-code"><span class="vs-number">0x00973000</span></code></td>
+</tr>
+<tr>
+<td>分析工具</td>
+<td>x32dbg MCP、Python 3.14.6、Capstone 5.0.7、Unicorn 1.0.3</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>当前样本名称与哈希均以本次会话为准，勿与旧报告中的 <code class="inline-code"><span class="vs-string">game1.exe</span></code> 或 <code class="inline-code"><span class="vs-variable">bosei_Packed2.exe.org</span></code> 混淆。</p>
+</blockquote>
+<h3 id="section-4">导入表证据</h3>
+<p>初始静态导入表仅有 17 项（见 <span class="artifact-ref" title="原始私有附件未随公开版发布">E-triage.md</span>），主要包括 <code class="inline-code"><span class="vs-function">GetModuleHandleA</span></code>、<code class="inline-code"><span class="vs-function">GetProcAddress</span></code>、<code class="inline-code"><span class="vs-function">LoadLibraryA</span></code>、<code class="inline-code"><span class="vs-variable">ExitProcess</span></code>、<code class="inline-code"><span class="vs-function">RegCloseKey</span></code>、文件/路径辅助函数、<code class="inline-code"><span class="vs-function">WNetGetUniversalNameW</span></code> 及少量 GUI/COM 接口，未见显式加密或注册 API。这是因为 Enigma 保护壳在运行期动态解析绝大多数系统函数，静态稀疏导入表并不能反映全部能力。</p>
+<p>虽然已有启动器脚本 <code class="inline-code"><span class="vs-string">startup-extraction-work/evidence/PlayDRM.js:149</span></code> 明确调用了 <code class="inline-code"><span class="vs-function">EP_RegHardwareIDW</span>()</code>，但本次并不把启动器源码当作算法证明，而是直接在 <code class="inline-code"><span class="vs-string">game1_org.exe</span></code> 保护壳内部验证了该机器码的真实生成路径与完整细节。</p>
+<h2 id="section-5">三项原始输入</h2>
+<p>三个来源均由共用CRC32函数（<span class="vs-number">0x009BE83C</span>）计算摘要，只保留低16位。公开版下表统一使用人工设定的数据；其摘要、正文、密文与演示机器码均已重新计算，不含真实采集值。</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>顺序 / 标志位</th>
+<th>公开合成输入（非真实机器数据）</th>
+<th style="text-align:right">字节长度</th>
+<th>演示 CRC32</th>
+<th>低 16 位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 / <code class="inline-code"><span class="vs-number">0x0020</span></code></td>
+<td>Windows 产品密钥字符串，ASCII：<code class="inline-code">XXXXX-XXXXX-XXXXX-XXXXX-XXXXX</code></td>
+<td style="text-align:right">29</td>
+<td><code class="inline-code">BDEC0CD0</code></td>
+<td><code class="inline-code">0CD0</code></td>
+</tr>
+<tr>
+<td>2 / <code class="inline-code"><span class="vs-number">0x0040</span></code></td>
+<td>硬盘标识，ASCII：<code class="inline-code">DEMO_DISK_MODEL_DEMO_SERIAL_0000</code></td>
+<td style="text-align:right">32</td>
+<td><code class="inline-code">5F57E714</code></td>
+<td><code class="inline-code">E714</code></td>
+</tr>
+<tr>
+<td>3 / <code class="inline-code"><span class="vs-number">0x0080</span></code></td>
+<td>转小写后的 Windows 用户名 <code class="inline-code">demo_user</code>，UTF-16LE，<strong>含末尾空字符 NUL</strong></td>
+<td style="text-align:right">20</td>
+<td><code class="inline-code"><span class="vs-number">62103653</span></code></td>
+<td><code class="inline-code"><span class="vs-number">3653</span></code></td>
+</tr>
+</tbody>
+</table></div>
+<p>第3项合成用户名的完整20字节为 <span class="vs-number">64</span> <span class="vs-number">00</span> <span class="vs-number">65</span> <span class="vs-number">00</span> 6D <span class="vs-number">00</span> 6F <span class="vs-number">00</span> 5F <span class="vs-number">00</span> <span class="vs-number">75</span> <span class="vs-number">00</span> <span class="vs-number">73</span> <span class="vs-number">00</span> <span class="vs-number">65</span> <span class="vs-number">00</span> <span class="vs-number">72</span> <span class="vs-number">00</span> <span class="vs-number">00</span> <span class="vs-number">00</span>。计算包含末尾两个00字节（UTF-16LE终止符）；省略终止符会改变CRC32。</p>
+<h3 id="section-6">输入收集路径</h3>
+<p>三条采集路径均位于主模块无名区段 <code class="inline-code"><span class="vs-constant">S8</span></code> 内，彼此相互独立，并在调用 <code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code> 之前预先完成摘要收集与加密缓存：</p>
+<ol>
+<li><strong>Windows 产品密钥（标志 <code class="inline-code"><span class="vs-number">0x0020</span></code>）</strong>：
+读取注册表 <code class="inline-code"><span class="vs-string">HKLM\Software\Microsoft\Windows NT\CurrentVersion</span></code> 下的 <code class="inline-code"><span class="vs-string">DigitalProductId</span></code>（读取封装位于 <code class="inline-code"><span class="vs-number">0x00A31D70</span></code>），提取偏移 <code class="inline-code"><span class="vs-number">0x34</span>..<span class="vs-number">0x42</span></code> 共 15 字节，交由 <code class="inline-code"><span class="vs-number">0x00A31C1C</span></code> 使用旧式 Base-24 算法与字符表 <code class="inline-code"><span class="vs-string">BCDFGHJKMPQRTVWXY2346789</span></code> 解码为 5 组、每组 5 字符的产品密钥串（对旧版 Windows 另有读取 <code class="inline-code"><span class="vs-string">Software\Microsoft\Windows\CurrentVersion</span></code> 下 <code class="inline-code"><span class="vs-string">ProductKey</span></code> / <code class="inline-code"><span class="vs-string">ProductID</span></code> 的分支）。随后在 <code class="inline-code"><span class="vs-number">0x00A31F74</span></code> 调用 CRC32，本次输入即为全 B 字符串（本报告不对系统为何返回全 B 密钥作上游推断）。</li>
+<li><strong>硬盘标识（标志 <code class="inline-code"><span class="vs-number">0x0040</span></code>）</strong>：
+<code class="inline-code"><span class="vs-number">0x00A32C28</span></code> 在 <code class="inline-code"><span class="vs-number">0x00A32D63</span></code> 处调用 <code class="inline-code"><span class="vs-function">DeviceIoControl</span></code>，控制码为 <code class="inline-code"><span class="vs-number">0x002D1400</span></code>（<code class="inline-code"><span class="vs-constant">STORAGE_QUERY_PROPERTY</span></code>），从返回的设备描述符中取出 <code class="inline-code"><span class="vs-variable">ProductIdOffset</span></code>（<code class="inline-code">+<span class="vs-number">0x10</span></code>）与 <code class="inline-code"><span class="vs-variable">SerialNumberOffset</span></code>（<code class="inline-code">+<span class="vs-number">0x18</span></code>），经裁剪和序列号解码后拼接。其中 <code class="inline-code"><span class="vs-number">0x00A329C4</span></code> 还会对可解码的十六进制序列号串做字节对顺序整理；若换用其他硬盘，应以该规范化函数实际输出的字符串为准。最终在 <code class="inline-code"><span class="vs-number">0x00A3395E</span></code> 计算 CRC32，本次输入长 43 字节。</li>
+<li><strong>Windows 用户名（标志 <code class="inline-code"><span class="vs-number">0x0080</span></code>）</strong>：
+依次调用 <code class="inline-code"><span class="vs-function">GetUserNameW</span></code> 与 <code class="inline-code"><span class="vs-function">CharLowerBuffW</span></code> 将用户名转为小写 UTF-16LE，并在 <code class="inline-code"><span class="vs-number">0x00A3116A</span></code> 传入字节长度（字符数 × 2，包含末尾 NUL）计算 CRC32。已核对两条 API 的运行时 IAT 跳转链：</li>
+</ol>
+<section class="code-block"><div class="code-bar"><span>text</span><button class="copy" type="button">复制代码</button></div><pre><code><span class="vs-number">0x0097995C</span> → [<span class="vs-number">0x00A922FC</span>] → <span class="vs-number">0x010A0C08</span> → [<span class="vs-number">0x0109D718</span>]
+           → <span class="vs-number">0x765A3460</span> = <span class="vs-variable">advapi32.GetUserNameW</span>
+
+<span class="vs-number">0x0097A244</span> → [<span class="vs-number">0x00A929C4</span>] → <span class="vs-number">0x010A161C</span> → [<span class="vs-number">0x0109D6B4</span>]
+           → <span class="vs-number">0x74FF5E50</span> = <span class="vs-variable">user32.CharLowerBuffW</span>
+</code></pre></section><p>因为大小写转换严格依赖 Windows API 的区域行为，附带的验证脚本直接接收已规范化的 UTF-16LE 字节，避免假定 Python 的 <code class="inline-code">.<span class="vs-function">lower</span>()</code> 在所有系统区域设置下都与 <code class="inline-code"><span class="vs-function">CharLowerBuffW</span></code> 完全一致。</p>
+<p>&lt;!-- BEGIN GENERATED HWID FLOW --&gt;</p>
+<h2 id="section-7">生成流程、函数偏移与内存归属</h2>
+<h3 id="section-8">生成流程图</h3>
+<p>下图展示了已验证的完整数据流与调用关系。顶部的三条收集分支仅表示三个不同来源，并非并行线程，它们在进入 <code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code> 前已完成摘要收集。虚线表示控制调用、外部数据读取或执行桥接；蓝色节点为原生代码，紫色节点为 Enigma VM 虚拟化逻辑，绿色节点为结果缓存与栈工作区，橙色节点为运行期动态分配的私有内存区域。</p>
+<figure class="flow-card"><div class="flow-toolbar"><span>生成过程 · 地址偏移 · 内存归属</span><div class="flow-actions"><button aria-label="缩小流程图" data-zoom="out" type="button">−</button><button aria-label="放大流程图" data-zoom="in" type="button">＋</button><button data-zoom="fit" type="button">适应宽度</button><button data-zoom="reset" type="button">100%</button><a data-public-svg="true" href="#public-diagram-source" rel="noopener">打开大图 ↗</a></div></div><div class="flow-scroll"><svg aria-label="机器码生成过程、函数偏移和内存归属" aria-roledescription="flowchart-v2" class="report-flow" data-native-height="1157.0" data-native-width="1448.2998046875" height="1157.0" id="mermaid-1796052583860" role="img" style="display:block;max-width:none;background:#1e1e1e" viewbox="-8 -9 1448.2998046875 1157" width="1448.2998046875" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><rect fill="#1e1e1e" height="1157" width="1448.2998046875" x="-8" y="-9"></rect><style>#mermaid-1796052583860{font-family:Segoe UI,Microsoft YaHei,sans-serif;font-size:14px;fill:#ccc;}#mermaid-1796052583860 .error-icon{fill:#a44141;}#mermaid-1796052583860 .error-text{fill:#ddd;stroke:#ddd;}#mermaid-1796052583860 .edge-thickness-normal{stroke-width:2px;}#mermaid-1796052583860 .edge-thickness-thick{stroke-width:3.5px;}#mermaid-1796052583860 .edge-pattern-solid{stroke-dasharray:0;}#mermaid-1796052583860 .edge-pattern-dashed{stroke-dasharray:3;}#mermaid-1796052583860 .edge-pattern-dotted{stroke-dasharray:2;}#mermaid-1796052583860 .marker{fill:#9cdcfe;stroke:#9cdcfe;}#mermaid-1796052583860 .marker.cross{stroke:#9cdcfe;}#mermaid-1796052583860 svg{font-family:Segoe UI,Microsoft YaHei,sans-serif;font-size:14px;}#mermaid-1796052583860 .label{font-family:Segoe UI,Microsoft YaHei,sans-serif;color:#ccc;}#mermaid-1796052583860 .cluster-label text{fill:#F9FFFE;}#mermaid-1796052583860 .cluster-label span{color:#F9FFFE;}#mermaid-1796052583860 .label text,#mermaid-1796052583860 span{fill:#ccc;color:#ccc;}#mermaid-1796052583860 .node rect,#mermaid-1796052583860 .node circle,#mermaid-1796052583860 .node ellipse,#mermaid-1796052583860 .node polygon,#mermaid-1796052583860 .node path{fill:#1f2020;stroke:#81B1DB;stroke-width:1px;}#mermaid-1796052583860 .node .label{text-align:center;}#mermaid-1796052583860 .node.clickable{cursor:pointer;}#mermaid-1796052583860 .arrowheadPath{fill:lightgrey;}#mermaid-1796052583860 .edgePath .path{stroke:#9cdcfe;stroke-width:2.0px;}#mermaid-1796052583860 .flowchart-link{stroke:#9cdcfe;fill:none;}#mermaid-1796052583860 .edgeLabel{background-color:#252526;text-align:center;}#mermaid-1796052583860 .edgeLabel rect{opacity:0.5;background-color:#252526;fill:#252526;}#mermaid-1796052583860 .cluster rect{fill:#202225;stroke:#555555;stroke-width:1px;}#mermaid-1796052583860 .cluster text{fill:#F9FFFE;}#mermaid-1796052583860 .cluster span{color:#F9FFFE;}#mermaid-1796052583860 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:Segoe UI,Microsoft YaHei,sans-serif;font-size:12px;background:hsl(20, 1.5873015873%, 12.3529411765%);border:1px solid rgba(255, 255, 255, 0.25);border-radius:2px;pointer-events:none;z-index:100;}#mermaid-1796052583860 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#ccc;}#mermaid-1796052583860 :root{--mermaid-font-family:"trebuchet ms",verdana,arial,sans-serif;}#mermaid-1796052583860 .code rect{fill:#213244!important;stroke:#569cd6!important;color:#e2e8ee!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .code polygon{fill:#213244!important;stroke:#569cd6!important;color:#e2e8ee!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .code ellipse{fill:#213244!important;stroke:#569cd6!important;color:#e2e8ee!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .code circle{fill:#213244!important;stroke:#569cd6!important;color:#e2e8ee!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .code path{fill:#213244!important;stroke:#569cd6!important;color:#e2e8ee!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .code tspan{fill:#e2e8ee!important;}#mermaid-1796052583860 .vm rect{fill:#332b45!important;stroke:#b48ac8!important;color:#e5dcef!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .vm polygon{fill:#332b45!important;stroke:#b48ac8!important;color:#e5dcef!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .vm ellipse{fill:#332b45!important;stroke:#b48ac8!important;color:#e5dcef!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .vm circle{fill:#332b45!important;stroke:#b48ac8!important;color:#e5dcef!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .vm path{fill:#332b45!important;stroke:#b48ac8!important;color:#e5dcef!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .vm tspan{fill:#e5dcef!important;}#mermaid-1796052583860 .data rect{fill:#263b35!important;stroke:#4ec9b0!important;color:#d6eee6!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .data polygon{fill:#263b35!important;stroke:#4ec9b0!important;color:#d6eee6!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .data ellipse{fill:#263b35!important;stroke:#4ec9b0!important;color:#d6eee6!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .data circle{fill:#263b35!important;stroke:#4ec9b0!important;color:#d6eee6!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .data path{fill:#263b35!important;stroke:#4ec9b0!important;color:#d6eee6!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .data tspan{fill:#d6eee6!important;}#mermaid-1796052583860 .private rect{fill:#443329!important;stroke:#ce9178!important;color:#efd9ce!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .private polygon{fill:#443329!important;stroke:#ce9178!important;color:#efd9ce!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .private ellipse{fill:#443329!important;stroke:#ce9178!important;color:#efd9ce!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .private circle{fill:#443329!important;stroke:#ce9178!important;color:#efd9ce!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .private path{fill:#443329!important;stroke:#ce9178!important;color:#efd9ce!important;stroke-width:1.3px!important;}#mermaid-1796052583860 .private tspan{fill:#efd9ce!important;}</style><g><marker class="marker flowchart" id="flowchart-pointEnd" markerheight="12" markerunits="userSpaceOnUse" markerwidth="12" orient="auto" refx="10" refy="5" viewbox="0 0 12 20"><path class="arrowMarkerPath" d="M 0 0 L 10 5 L 0 10 z" style="stroke-width: 1; stroke-dasharray: 1, 0;"></path></marker><marker class="marker flowchart" id="flowchart-pointStart" markerheight="12" markerunits="userSpaceOnUse" markerwidth="12" orient="auto" refx="0" refy="5" viewbox="0 0 10 10"><path class="arrowMarkerPath" d="M 0 5 L 10 10 L 10 0 z" style="stroke-width: 1; stroke-dasharray: 1, 0;"></path></marker><marker class="marker flowchart" id="flowchart-circleEnd" markerheight="11" markerunits="userSpaceOnUse" markerwidth="11" orient="auto" refx="11" refy="5" viewbox="0 0 10 10"><circle class="arrowMarkerPath" cx="5" cy="5" r="5" style="stroke-width: 1; stroke-dasharray: 1, 0;"></circle></marker><marker class="marker flowchart" id="flowchart-circleStart" markerheight="11" markerunits="userSpaceOnUse" markerwidth="11" orient="auto" refx="-1" refy="5" viewbox="0 0 10 10"><circle class="arrowMarkerPath" cx="5" cy="5" r="5" style="stroke-width: 1; stroke-dasharray: 1, 0;"></circle></marker><marker class="marker cross flowchart" id="flowchart-crossEnd" markerheight="11" markerunits="userSpaceOnUse" markerwidth="11" orient="auto" refx="12" refy="5.2" viewbox="0 0 11 11"><path class="arrowMarkerPath" d="M 1,1 l 9,9 M 10,1 l -9,9" style="stroke-width: 2; stroke-dasharray: 1, 0;"></path></marker><marker class="marker cross flowchart" id="flowchart-crossStart" markerheight="11" markerunits="userSpaceOnUse" markerwidth="11" orient="auto" refx="-1" refy="5.2" viewbox="0 0 11 11"><path class="arrowMarkerPath" d="M 1,1 l 9,9 M 10,1 l -9,9" style="stroke-width: 2; stroke-dasharray: 1, 0;"></path></marker><g class="root"><g class="clusters"><g class="cluster default" id="IMAGE"><rect height="1140" rx="0" ry="0" style="" width="933.6923828125" x="240.5" y="0"></rect><g class="cluster-label" transform="translate(478.54638671875, 0)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">game1_org.exe · MEM_IMAGE · 无名区段 S8 · VA 0x00973000–0x010B5000</tspan></text></g></g></g><g class="edgePaths"><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-U LE-C" d="M1012.83837890625,94L1012.83837890625,97C1012.83837890625,100,1012.83837890625,106,981.9402669270834,114.10937796951093C951.0421549479166,122.21875593902183,889.2459309895834,132.43751187804367,858.3478190104166,137.54688984755458L827.44970703125,142.6562678170655" id="L-U-C-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-D LE-C" d="M710.84130859375,94L710.84130859375,97C710.84130859375,100,710.84130859375,106,711.1889249840561,112C711.5365413743622,118,712.2317741549745,124,712.5793905452806,127L712.9270069355867,130" id="L-D-C-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-W LE-C" d="M408.18798828125,94L408.18798828125,97C408.18798828125,100,408.18798828125,106,441.0880533854167,114.22848141825371C473.9881184895833,122.45696283650744,539.7882486979166,132.9139256730149,572.6883138020834,138.1424070912686L605.58837890625,143.37088850952233" id="L-W-C-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-C LE-S" d="M716.51904296875,192L716.51904296875,196.58333333333334C716.51904296875,201.16666666666666,716.51904296875,210.33333333333334,705.8608457559873,219.5C695.2026485432248,228.66666666666666,673.8862541176994,237.83333333333334,663.2280569049368,242.41666666666666L652.5698596921742,247" id="L-C-S-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-E LE-S" d="M419.294189453125,192L419.294189453125,196.58333333333334C419.294189453125,201.16666666666666,419.294189453125,210.33333333333334,431.9228397380253,219.5C444.55149002292563,228.66666666666666,469.80879059272615,237.83333333333334,482.43744087762644,242.41666666666666L495.06609116252673,247" id="L-E-S-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-S LE-P" d="M580.481689453125,309L580.481689453125,312C580.481689453125,315,580.481689453125,321,580.481689453125,327C580.481689453125,333,580.481689453125,339,580.481689453125,342L580.481689453125,345" id="L-S-P-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-P LE-H" d="M502.37424142020086,421L496.20786394391735,424C490.0414864676339,427,477.708731515067,433,471.54235403878346,439C465.3759765625,445,465.3759765625,451,465.3759765625,454L465.3759765625,457" id="L-P-H-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-H LE-K" d="M465.3759765625,533L465.3759765625,537.5833333333334C465.3759765625,542.1666666666666,465.3759765625,551.3333333333334,463.45646089298435,560.5C461.53694522346865,569.6666666666666,457.69791388443736,578.8333333333334,455.7783982149217,583.4166666666666L453.858882545406,588" id="L-H-K-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-K LE-R" d="M432.0962915665064,650L430.79821986010955,654.5833333333334C429.5001481537126,659.1666666666666,426.90400474091877,668.3333333333334,425.6059330345219,677.5C424.307861328125,686.6666666666666,424.307861328125,695.8333333333334,424.307861328125,700.4166666666666L424.307861328125,705" id="L-K-R-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-R LE-X" d="M424.307861328125,781L424.307861328125,784C424.307861328125,787,424.307861328125,793,424.307861328125,799C424.307861328125,805,424.307861328125,811,424.307861328125,814L424.307861328125,817" id="L-R-X-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-X LE-G" d="M424.307861328125,893L424.307861328125,896C424.307861328125,899,424.307861328125,905,424.307861328125,911C424.307861328125,917,424.307861328125,923,424.307861328125,926L424.307861328125,929" id="L-X-G-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-solid flowchart-link LS-G LE-O" d="M407.74803226829596,991L405.29967044493407,995.5833333333334C402.8513086215723,1000.1666666666666,397.9545849748486,1009.3333333333334,395.50622315148684,1019.6666666666666C393.057861328125,1030,393.057861328125,1041.5,393.057861328125,1047.25L393.057861328125,1053" id="L-G-O-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;"></path><path class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-KEY LE-K" d="M213,523.8671749185187L235.52498372395834,529.9726457654323C258.0499674479167,536.0781166123458,303.0999348958333,548.2890583061729,332.88978198450855,558.9778624864198C362.6796290731838,569.6666666666666,377.2093558026175,578.8333333333334,384.4742191673344,583.4166666666666L391.73908253205127,588" id="L-KEY-K-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;"></path><path class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-P LE-STACK" d="M708.115966796875,397.61559736446134L768.3492024739584,404.5129978037178C828.5824381510416,411.4103982429742,949.0489095052084,425.2051991214871,1009.2821451822916,441.43593289407687C1069.515380859375,457.6666666666667,1069.515380859375,476.3333333333333,1069.515380859375,496.5833333333333C1069.515380859375,516.8333333333334,1069.515380859375,538.6666666666666,1069.515380859375,559.3333333333334C1069.515380859375,580,1069.515380859375,599.5,1069.515380859375,619C1069.515380859375,638.5,1069.515380859375,658,1091.5448811848958,673.8936669206496C1113.5743815104167,689.7873338412992,1157.6333821614583,702.0746676825984,1179.6628824869792,708.2183346032479L1201.6923828125,714.3620015238974" id="L-P-STACK-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;"></path><path class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-K LE-STACK" d="M550.5,637.5364633355468L589.8905029296875,644.1970527796224C629.281005859375,650.8576422236979,708.06201171875,664.178821111849,816.5940755208334,679.5900296298483C925.1261393229166,695.0012381478479,1063.4092610677083,712.5024762956956,1132.5508219401042,721.2530953696196L1201.6923828125,730.0037144435435" id="L-K-STACK-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;"></path><path class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-G LE-BRIDGE" d="M550.095458984375,980.7117419161546L588.3450520833334,987.0097849301288C626.5946451822916,993.307827944103,703.0938313802084,1005.9039139720516,811.6933186848959,1020.7763739828529C920.2928059895834,1035.648833993654,1060.9925944010417,1052.7976679873082,1131.3424886067708,1061.3720849841352L1201.6923828125,1069.9465019809622" id="L-G-BRIDGE-0" marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;"></path></g><g class="edgeLabels"><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel" transform="translate(419.294189453125, 219.5)"><g class="label" transform="translate(-14.5, -9.5)"><rect height="19.000038146972656" rx="0" ry="0" width="28.990049362182617"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">调用</tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel"><g class="label" transform="translate(0, 0)"><rect height="0" rx="0" ry="0" width="0"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve"></tspan></text></g></g><g class="edgeLabel" transform="translate(348.14990234375, 560.5)"><g class="label" transform="translate(-29, -9.5)"><rect height="19.000038146972656" rx="0" ry="0" width="57.970088958740234"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">密钥数据</tspan></text></g></g><g class="edgeLabel" transform="translate(1069.515380859375, 560.5)"><g class="label" transform="translate(-28, -9.5)"><rect height="19.000038146972656" rx="0" ry="0" width="55.97008514404297"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">工作缓冲</tspan></text></g></g><g class="edgeLabel" transform="translate(786.843017578125, 677.5)"><g class="label" transform="translate(-13.13623046875, -9.5)"><rect height="19.000038146972656" rx="0" ry="0" width="26.264442443847656"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">S 盒</tspan></text></g></g><g class="edgeLabel" transform="translate(779.593017578125, 1018.5)"><g class="label" transform="translate(-42.5, -9.5)"><rect height="19.000038146972656" rx="0" ry="0" width="84.95012664794922"></rect><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">实际桥接执行</tspan></text></g></g></g><g class="nodes"><g class="node default code" id="flowchart-W-84" transform="translate(408.18798828125, 56)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="269.0205078125" x="-134.51025390625" y="-38"></rect><g class="label" style="" transform="translate(-127.01025390625, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">① Windows 产品密钥</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">读取/摘要 0x00A31EC8 · RVA +0x5A1EC8</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">解码 0x00A31C1C · RVA +0x5A1C1C</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">CRC32 调用点 0x00A31F74</tspan></text></g></g><g class="node default code" id="flowchart-D-85" transform="translate(710.84130859375, 56)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="266.2861328125" x="-133.14306640625" y="-38"></rect><g class="label" style="" transform="translate(-125.64306640625, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">② 硬盘标识字符串</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">读取/摘要 0x00A338F8 · RVA +0x5A38F8</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">设备查询 0x00A32C28 · RVA +0x5A2C28</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">CRC32 调用点 0x00A3395E</tspan></text></g></g><g class="node default code" id="flowchart-U-86" transform="translate(1012.83837890625, 56)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="267.7080078125" x="-133.85400390625" y="-38"></rect><g class="label" style="" transform="translate(-126.35400390625, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">③ 小写用户名 UTF-16LE + NUL</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">读取/摘要 0x00A31114 · RVA +0x5A1114</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">GetUserNameW → CharLowerBuffW</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">CRC32 调用点 0x00A3116A</tspan></text></g></g><g class="node default code" id="flowchart-C-87" transform="translate(716.51904296875, 161)"><rect class="basic label-container" height="62" rx="0" ry="0" style="" width="221.861328125" x="-110.9306640625" y="-31"></rect><g class="label" style="" transform="translate(-103.4306640625, -23.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">三次 CRC32 共用函数</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VA 0x009BE83C · RVA +0x52E83C</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">取低 16 位：0CD0 / E714 / 3653</tspan></text></g></g><g class="node default vm" id="flowchart-E-88" transform="translate(419.294189453125, 161)"><rect class="basic label-container" height="62" rx="0" ry="0" style="" width="229.5771484375" x="-114.78857421875" y="-31"></rect><g class="label" style="" transform="translate(-107.28857421875, -23.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">ANSI 生成入口</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VA 0x00A5D0C4 · RVA +0x5CD0C4</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VM 0x6A0A（编号）</tspan></text></g></g><g class="node default vm" id="flowchart-S-89" transform="translate(580.481689453125, 278)"><rect class="basic label-container" height="62" rx="0" ry="0" style="" width="227.779296875" x="-113.8896484375" y="-31"></rect><g class="label" style="" transform="translate(-106.3896484375, -23.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">选择字段与标志 0x00E0</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VA 0x00A5CFD0 · RVA +0x5CCFD0</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VM 0x4581（编号）</tspan></text></g></g><g class="node default vm" id="flowchart-P-90" transform="translate(580.481689453125, 383)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="255.2685546875" x="-127.63427734375" y="-38"></rect><g class="label" style="" transform="translate(-120.13427734375, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">按小端序组装正文</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">核心 VA 0x009C018C · RVA +0x53018C</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VM 0x54C7–0x54D8（编号）</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">E000D00C14E75336</tspan></text></g></g><g class="node default code" id="flowchart-H-91" transform="translate(465.3759765625, 495)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="224.447265625" x="-112.2236328125" y="-38"></rect><g class="label" style="" transform="translate(-104.7236328125, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">正文 CRC32 → 低 16 位前缀</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VA 0x009BE83C · RVA +0x52E83C</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VM 调用 0x54D9 · 写前缀 0x54DA</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">1CC696C5 → C596</tspan></text></g></g><g class="node default code" id="flowchart-K-92" transform="translate(440.8759765625, 619)"><rect class="basic label-container" height="62" rx="0" ry="0" style="" width="219.248046875" x="-109.6240234375" y="-31"></rect><g class="label" style="" transform="translate(-102.1240234375, -23.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">RC4 KSA：初始化 S 盒</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VA 0x009BF378 · RVA +0x52F378</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VM 调用 0x54E0</tspan></text></g></g><g class="node default code" id="flowchart-R-93" transform="translate(424.307861328125, 743)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="258.21484375" x="-129.107421875" y="-38"></rect><g class="label" style="" transform="translate(-121.607421875, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">RC4 PRGA：仅加密 8 字节正文</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VA 0x009BF1E8 · RVA +0x52F1E8</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VM 调用 0x54E7</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">前缀 + 密文：C596099C90F553054AFA</tspan></text></g></g><g class="node default vm" id="flowchart-X-94" transform="translate(424.307861328125, 855)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="277.599609375" x="-138.7998046875" y="-38"></rect><g class="label" style="" transform="translate(-131.2998046875, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">自定义半字节编码</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VA 0x009BF0D0 · RVA +0x52F0D0</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VM 0x0AB3（编号）</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">字符表 0x009BF1D0：ABCDEF1234567890</tspan></text></g></g><g class="node default code" id="flowchart-G-95" transform="translate(424.307861328125, 960)"><rect class="basic label-container" height="62" rx="0" ry="0" style="" width="251.5751953125" x="-125.78759765625" y="-31"></rect><g class="label" style="" transform="translate(-118.28759765625, -23.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">每 5 字符分组</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">入口 VA 0x009BE870 · RVA +0x52E870</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">内部进入保护器动态执行桥</tspan></text></g></g><g class="node default data" id="flowchart-O-96" transform="translate(393.057861328125, 1084)"><rect class="basic label-container" height="62" rx="0" ry="0" style="" width="222.6318359375" x="-111.31591796875" y="-31"></rect><g class="label" style="" transform="translate(-103.81591796875, -23.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">最终 ANSI 静态缓存</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">VA 0x00A90B44 · RVA +0x600B44</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">7F41A-4474A-0FFDA-FE505</tspan></text></g></g><g class="node default private" id="flowchart-KEY-115" transform="translate(106.5, 495)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="213" x="-106.5" y="-38"></rect><g class="label" style="" transform="translate(-99, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">动态字符串缓冲 · MEM_PRIVATE</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">本轮密钥 VA 0x040F3F48</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">AllocationBase 0x040B0000</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">16 字节样本密钥</tspan></text></g></g><g class="node default data" id="flowchart-STACK-116" transform="translate(1304.38037109375, 743)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="205.3759765625" x="-102.68798828125" y="-38"></rect><g class="label" style="" transform="translate(-95.18798828125, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">函数栈局部 · MEM_PRIVATE</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">回放正文 0x017FF956</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">RC4 S 盒 0x017FF978</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">EBP 相对寻址；不属于 PE 区段</tspan></text></g></g><g class="node default private" id="flowchart-BRIDGE-117" transform="translate(1316.99609375, 1084)"><rect class="basic label-container" height="76" rx="0" ry="0" style="" width="230.607421875" x="-115.3037109375" y="-38"></rect><g class="label" style="" transform="translate(-107.8037109375, -30.5)"><text style=""><tspan class="row" dy="1em" x="0" xml:space="preserve">动态执行区 · MEM_PRIVATE / RWX</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">0x009BE870 → 0x00ABCBA4</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">→ [0x00B3FBE8] = 0x7FAC0000</tspan><tspan class="row" dy="1em" x="0" xml:space="preserve">当前区间 0x7FAC0000–0x7FE91000</tspan></text></g></g></g></g></g></svg></div><figcaption>可横向、纵向滚动；支持缩放。VM 数值为指令编号，VA 与 RVA 已分别标注。</figcaption></figure><details class="diagram-source" id="public-diagram-source"><summary>查看可编辑 Mermaid 源码</summary><section class="code-block"><div class="code-bar"><span>mermaid</span><button class="copy" type="button">复制代码</button></div><pre><code>flowchart TD
+  subgraph IMAGE[<span class="vs-string">"game1_org.exe · MEM_IMAGE · 无名区段 S8 · VA 0x00973000–0x010B5000"</span>]
+    direction TB
+    W[<span class="vs-string">"① Windows 产品密钥&lt;br/&gt;读取/摘要 0x00A31EC8 · RVA +0x5A1EC8&lt;br/&gt;解码 0x00A31C1C · RVA +0x5A1C1C&lt;br/&gt;CRC32 调用点 0x00A31F74"</span>]
+    D[<span class="vs-string">"② 硬盘标识字符串&lt;br/&gt;读取/摘要 0x00A338F8 · RVA +0x5A38F8&lt;br/&gt;设备查询 0x00A32C28 · RVA +0x5A2C28&lt;br/&gt;CRC32 调用点 0x00A3395E"</span>]
+    U[<span class="vs-string">"③ 小写用户名 UTF-16LE + NUL&lt;br/&gt;读取/摘要 0x00A31114 · RVA +0x5A1114&lt;br/&gt;GetUserNameW → CharLowerBuffW&lt;br/&gt;CRC32 调用点 0x00A3116A"</span>]
+    C[<span class="vs-string">"三次 CRC32 共用函数&lt;br/&gt;VA 0x009BE83C · RVA +0x52E83C&lt;br/&gt;取低 16 位：0CD0 / E714 / 3653"</span>]
+    E[<span class="vs-string">"ANSI 生成入口&lt;br/&gt;VA 0x00A5D0C4 · RVA +0x5CD0C4&lt;br/&gt;VM 0x6A0A（编号）"</span>]
+    S[<span class="vs-string">"选择字段与标志 0x00E0&lt;br/&gt;VA 0x00A5CFD0 · RVA +0x5CCFD0&lt;br/&gt;VM 0x4581（编号）"</span>]
+    P[<span class="vs-string">"按小端序组装正文&lt;br/&gt;核心 VA 0x009C018C · RVA +0x53018C&lt;br/&gt;VM 0x54C7–0x54D8（编号）&lt;br/&gt;E000D00C14E75336"</span>]
+    H[<span class="vs-string">"正文 CRC32 → 低 16 位前缀&lt;br/&gt;VA 0x009BE83C · RVA +0x52E83C&lt;br/&gt;VM 调用 0x54D9 · 写前缀 0x54DA&lt;br/&gt;1CC696C5 → C596"</span>]
+    K[<span class="vs-string">"RC4 KSA：初始化 S 盒&lt;br/&gt;VA 0x009BF378 · RVA +0x52F378&lt;br/&gt;VM 调用 0x54E0"</span>]
+    R[<span class="vs-string">"RC4 PRGA：仅加密 8 字节正文&lt;br/&gt;VA 0x009BF1E8 · RVA +0x52F1E8&lt;br/&gt;VM 调用 0x54E7&lt;br/&gt;前缀 + 密文：C596099C90F553054AFA"</span>]
+    X[<span class="vs-string">"自定义半字节编码&lt;br/&gt;VA 0x009BF0D0 · RVA +0x52F0D0&lt;br/&gt;VM 0x0AB3（编号）&lt;br/&gt;字符表 0x009BF1D0：ABCDEF1234567890"</span>]
+    G[<span class="vs-string">"每 5 字符分组&lt;br/&gt;入口 VA 0x009BE870 · RVA +0x52E870&lt;br/&gt;内部进入保护器动态执行桥"</span>]
+    O[<span class="vs-string">"最终 ANSI 静态缓存&lt;br/&gt;VA 0x00A90B44 · RVA +0x600B44&lt;br/&gt;7F41A-4474A-0FFDA-FE505"</span>]
+    U --&gt; C
+    D --&gt; C
+    W --&gt; C
+    C --&gt; S
+    E -. <span class="vs-string">"调用"</span> .-&gt; S
+    S --&gt; P --&gt; H --&gt; K --&gt; R --&gt; X --&gt; G --&gt; O
+  end
+  KEY[<span class="vs-string">"动态字符串缓冲 · MEM_PRIVATE&lt;br/&gt;本轮密钥 VA 0x040F3F48&lt;br/&gt;AllocationBase 0x040B0000&lt;br/&gt;16 字节样本密钥"</span>]
+  STACK[<span class="vs-string">"函数栈局部 · MEM_PRIVATE&lt;br/&gt;回放正文 0x017FF956&lt;br/&gt;RC4 S 盒 0x017FF978&lt;br/&gt;EBP 相对寻址；不属于 PE 区段"</span>]
+  BRIDGE[<span class="vs-string">"动态执行区 · MEM_PRIVATE / RWX&lt;br/&gt;0x009BE870 → 0x00ABCBA4&lt;br/&gt;→ [0x00B3FBE8] = 0x7FAC0000&lt;br/&gt;当前区间 0x7FAC0000–0x7FE91000"</span>]
+  KEY -. <span class="vs-string">"密钥数据"</span> .-&gt; K
+  P -. <span class="vs-string">"工作缓冲"</span> .-&gt; STACK
+  K -. <span class="vs-string">"S 盒"</span> .-&gt; STACK
+  G -. <span class="vs-string">"实际桥接执行"</span> .-&gt; BRIDGE
+  classDef code fill:#<span class="vs-number">213244</span>,stroke:#569cd6,color:#e2e8ee,stroke-width:<span class="vs-number">1</span>.3px;
+  classDef vm fill:#332b45,stroke:#b48ac8,color:#e5dcef,stroke-width:<span class="vs-number">1</span>.3px;
+  classDef data fill:#263b35,stroke:#4ec9b0,color:#d6eee6,stroke-width:<span class="vs-number">1</span>.3px;
+  classDef private fill:#<span class="vs-number">443329</span>,stroke:#ce9178,color:#efd9ce,stroke-width:<span class="vs-number">1</span>.3px;
+  class W,D,U,C,H,K,R,G code;
+  class E,S,P,X vm;
+  class O,STACK data;
+  class KEY,BRIDGE private;
+</code></pre></section></details><p><a data-public-svg="true" href="#public-diagram-source">独立 SVG 大图</a> · <a data-public-mermaid="true" href="#public-diagram-source">可编辑 Mermaid 源码</a></p>
+<h3 id="section-9">地址计算口径</h3>
+<ul>
+<li><strong>主模块 RVA</strong>：本次现场进程 PID 为 <code class="inline-code"><span class="vs-number">9280</span></code>，主模块 <code class="inline-code"><span class="vs-string">game1_org.exe</span></code> 加载基址为 <code class="inline-code"><span class="vs-number">0x00490000</span></code>，因此主模块偏移统一按 <code class="inline-code"><span class="vs-constant">RVA</span> = <span class="vs-constant">VA</span> - <span class="vs-number">0x00490000</span></code> 换算（例如 <code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code> 对应 <code class="inline-code"><span class="vs-variable">game1_org.exe</span> + <span class="vs-number">0x5CD0C4</span></code>）。</li>
+<li><strong>所在区段 S8</strong>：核心算法全部位于主模块第 8 个 PE 区段 <code class="inline-code"><span class="vs-constant">S8</span></code>（从 1 开始编号，节名 8 字节全零）。其内存 RVA 范围为 <code class="inline-code">[<span class="vs-number">0x4E3000</span>, <span class="vs-number">0xC25000</span>)</code>，对应本轮 VA 范围 <code class="inline-code">[<span class="vs-number">0x00973000</span>, <span class="vs-number">0x010B5000</span>)</code>、大小 <code class="inline-code"><span class="vs-number">0x742000</span></code>，故节内偏移为 <code class="inline-code"><span class="vs-constant">VA</span> - <span class="vs-number">0x00973000</span></code>。</li>
+<li><strong>内嵌 PE 层次</strong>：<code class="inline-code"><span class="vs-constant">S8</span></code> 内部嵌套了保护器自身的另一个 PE 映像，起点同样是 <code class="inline-code"><span class="vs-number">0x00973000</span></code>（该内嵌 PE 的节名也全部为空，下文以编号区分）。</li>
+<li><strong>勿用文件偏移</strong>：磁盘上 <code class="inline-code"><span class="vs-constant">S8</span></code> 原始数据从文件偏移 <code class="inline-code"><span class="vs-number">0x197400</span></code> 开始（<code class="inline-code"><span class="vs-variable">RawSize</span> = <span class="vs-number">0x30D400</span></code>）且经过压缩/加密，因此上述 RVA 仅适用于运行期解密后的内存映像，不能直接按文件线性偏移在未脱壳 EXE 中定位指令。</li>
+</ul>
+<h3 id="section-10">函数与数据地址表</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>阶段 / 用途</th>
+<th>函数入口或数据 VA</th>
+<th>主模块 RVA</th>
+<th>S8 内偏移 / 内嵌 PE RVA</th>
+<th>区段归属与调用位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows 产品密钥读取/摘要</td>
+<td><code class="inline-code"><span class="vs-number">0x00A31EC8</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5A1EC8</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x0BEEC8</span></code></td>
+<td>外层 S8 / 内嵌节 #1；CRC 调用点 <code class="inline-code"><span class="vs-number">0x00A31F74</span></code></td>
+</tr>
+<tr>
+<td>DigitalProductId 解码</td>
+<td><code class="inline-code"><span class="vs-number">0x00A31C1C</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5A1C1C</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x0BEC1C</span></code></td>
+<td>外层 S8 / 内嵌节 #1；旧式 Base-24</td>
+</tr>
+<tr>
+<td>DigitalProductId 注册表读取</td>
+<td><code class="inline-code"><span class="vs-number">0x00A31D70</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5A1D70</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x0BED70</span></code></td>
+<td>外层 S8 / 内嵌节 #1；由摘要包装函数调用</td>
+</tr>
+<tr>
+<td>硬盘标识读取/摘要</td>
+<td><code class="inline-code"><span class="vs-number">0x00A338F8</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5A38F8</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x0C08F8</span></code></td>
+<td>外层 S8 / 内嵌节 #1；CRC 调用点 <code class="inline-code"><span class="vs-number">0x00A3395E</span></code></td>
+</tr>
+<tr>
+<td>硬盘设备查询</td>
+<td><code class="inline-code"><span class="vs-number">0x00A32C28</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5A2C28</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x0BFC28</span></code></td>
+<td>外层 S8 / 内嵌节 #1；<code class="inline-code"><span class="vs-function">DeviceIoControl</span></code> 调用点 <code class="inline-code"><span class="vs-number">0x00A32D63</span></code></td>
+</tr>
+<tr>
+<td>小写用户名读取/摘要</td>
+<td><code class="inline-code"><span class="vs-number">0x00A31114</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5A1114</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x0BE114</span></code></td>
+<td>外层 S8 / 内嵌节 #1；CRC 调用点 <code class="inline-code"><span class="vs-number">0x00A3116A</span></code></td>
+</tr>
+<tr>
+<td>运行时摘要读取辅助</td>
+<td><code class="inline-code"><span class="vs-number">0x009D5BF4</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x545BF4</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x062BF4</span></code></td>
+<td>外层 S8 / 内嵌节 #1；从配置 <code class="inline-code">+<span class="vs-number">0x30</span></code> 解密 8 个 DWORD 摘要</td>
+</tr>
+<tr>
+<td>ANSI 生成入口</td>
+<td><code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5CD0C4</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x0EA0C4</span></code></td>
+<td>外层 S8 / 内嵌节 #1；VM <code class="inline-code"><span class="vs-number">0x6A0A</span></code></td>
+</tr>
+<tr>
+<td>字段选择与 <code class="inline-code"><span class="vs-number">0x00E0</span></code> 累加</td>
+<td><code class="inline-code"><span class="vs-number">0x00A5CFD0</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5CCFD0</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x0E9FD0</span></code></td>
+<td>外层 S8 / 内嵌节 #1；VM <code class="inline-code"><span class="vs-number">0x4581</span></code></td>
+</tr>
+<tr>
+<td>正文组装和加密核心</td>
+<td><code class="inline-code"><span class="vs-number">0x009C018C</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x53018C</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x04D18C</span></code></td>
+<td>外层 S8 / 内嵌节 #1；VM <code class="inline-code"><span class="vs-number">0x54B2</span></code></td>
+</tr>
+<tr>
+<td>CRC32 共用函数</td>
+<td><code class="inline-code"><span class="vs-number">0x009BE83C</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x52E83C</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x04B83C</span></code></td>
+<td>外层 S8 / 内嵌节 #1；正文调用 VM <code class="inline-code"><span class="vs-number">0x54D9</span></code></td>
+</tr>
+<tr>
+<td>RC4 KSA</td>
+<td><code class="inline-code"><span class="vs-number">0x009BF378</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x52F378</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x04C378</span></code></td>
+<td>外层 S8 / 内嵌节 #1；调用 VM <code class="inline-code"><span class="vs-number">0x54E0</span></code></td>
+</tr>
+<tr>
+<td>RC4 PRGA</td>
+<td><code class="inline-code"><span class="vs-number">0x009BF1E8</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x52F1E8</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x04C1E8</span></code></td>
+<td>外层 S8 / 内嵌节 #1；调用 VM <code class="inline-code"><span class="vs-number">0x54E7</span></code></td>
+</tr>
+<tr>
+<td>自定义半字节编码</td>
+<td><code class="inline-code"><span class="vs-number">0x009BF0D0</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x52F0D0</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x04C0D0</span></code></td>
+<td>外层 S8 / 内嵌节 #1；VM <code class="inline-code"><span class="vs-number">0x0AB3</span></code></td>
+</tr>
+<tr>
+<td>五字符分组</td>
+<td><code class="inline-code"><span class="vs-number">0x009BE870</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x52E870</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x04B870</span></code></td>
+<td>外层 S8 / 内嵌节 #1；调用 VM <code class="inline-code"><span class="vs-number">0x0AF9</span></code>；内部动态桥接</td>
+</tr>
+<tr>
+<td>缓存复制辅助函数</td>
+<td><code class="inline-code"><span class="vs-number">0x0097A890</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x4EA890</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x007890</span></code></td>
+<td>外层 S8 / 内嵌节 #1；调用 VM <code class="inline-code"><span class="vs-number">0x6A33</span></code></td>
+</tr>
+<tr>
+<td>实际引用的字符表</td>
+<td><code class="inline-code"><span class="vs-number">0x009BF1D0</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x52F1D0</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x04C1D0</span></code></td>
+<td>外层 S8 / 内嵌节 #1；常量数据；VM <code class="inline-code"><span class="vs-number">0x0AE0</span></code> / <code class="inline-code"><span class="vs-number">0x0AEE</span></code></td>
+</tr>
+<tr>
+<td>运行时配置全局指针</td>
+<td><code class="inline-code"><span class="vs-number">0x00A8C584</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x5FC584</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x119584</span></code></td>
+<td>外层 S8 / 内嵌节 #3；指向配置对象（含 <code class="inline-code">+<span class="vs-number">0x6B0</span></code>～<code class="inline-code">+<span class="vs-number">0x6E8</span></code> 开关）</td>
+</tr>
+<tr>
+<td>ANSI 结果缓存</td>
+<td><code class="inline-code"><span class="vs-number">0x00A90B44</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x600B44</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x11DB44</span></code></td>
+<td>外层 S8 / 内嵌节 #3；全局数据</td>
+</tr>
+<tr>
+<td>Unicode 结果缓存</td>
+<td><code class="inline-code"><span class="vs-number">0x00A90C4C</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x600C4C</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x11DC4C</span></code></td>
+<td>外层 S8 / 内嵌节 #3；全局数据</td>
+</tr>
+<tr>
+<td>VM 原生入口</td>
+<td><code class="inline-code"><span class="vs-number">0x00ABCA54</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x62CA54</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x149A54</span></code></td>
+<td>外层 S8 / 内嵌节 #8；虚拟化指令解释入口</td>
+</tr>
+<tr>
+<td>VM 解释器</td>
+<td><code class="inline-code"><span class="vs-number">0x00AB8AD8</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x628AD8</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x145AD8</span></code></td>
+<td>外层 S8 / 内嵌节 #8；解释 VM 指令</td>
+</tr>
+<tr>
+<td>保护器动态桥接入口</td>
+<td><code class="inline-code"><span class="vs-number">0x00ABCBA4</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x62CBA4</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x149BA4</span></code></td>
+<td>外层 S8 / 内嵌节 #8；<code class="inline-code"><span class="vs-constant">JMP</span> [<span class="vs-number">0x00B3FBE8</span>]</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>对于进入虚拟机（VM）内部的步骤，上表仅标注原生入口（如 <code class="inline-code"><span class="vs-number">0x009C018C</span></code>）及其内部 VM 指令编号，不虚构不存在的原生 x86 地址；而 CRC32、RC4 KSA/PRGA 等由 VM 切回原生执行的子函数，则各自具备独立的原生入口。</p>
+<h3 id="section-11">区段、动态数据与线程栈</h3>
+<p>通过原生 <code class="inline-code"><span class="vs-variable">VirtualQueryEx</span></code> 获取各地址的 <code class="inline-code"><span class="vs-variable">Type</span></code>、<code class="inline-code"><span class="vs-variable">AllocationBase</span></code> 与页面属性，并与 PE 节表交叉核对（原始数据见 <span class="artifact-ref" title="原始私有附件未随公开版发布">virtualquery.json</span>，综合目录见 <span class="artifact-ref" title="原始私有附件未随公开版发布">address_catalog.json</span>）：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>地址 / 用途</th>
+<th>内存类型与分配基址</th>
+<th>归属说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code>、<code class="inline-code"><span class="vs-number">0x009C018C</span></code>、<code class="inline-code"><span class="vs-number">0x009BE83C</span></code>、RC4 / 编码 / 分组入口</td>
+<td><code class="inline-code"><span class="vs-variable">Type</span>=<span class="vs-number">0x01000000</span></code>（<code class="inline-code"><span class="vs-constant">MEM_IMAGE</span></code>），<code class="inline-code"><span class="vs-variable">AllocationBase</span>=<span class="vs-number">0x00490000</span></code></td>
+<td>主模块 <code class="inline-code"><span class="vs-constant">S8</span></code> / 内嵌 PE 节 #1；虽有 RWX 页属性，仍属于 PE 映像页</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x00ABCA54</span></code>、<code class="inline-code"><span class="vs-number">0x00AB8AD8</span></code>、<code class="inline-code"><span class="vs-number">0x00ABCBA4</span></code></td>
+<td><code class="inline-code"><span class="vs-constant">MEM_IMAGE</span></code>，<code class="inline-code"><span class="vs-variable">AllocationBase</span>=<span class="vs-number">0x00490000</span></code></td>
+<td>主模块 <code class="inline-code"><span class="vs-constant">S8</span></code> / 内嵌 PE 节 #8，VM 解释器与桥接跳板</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x009BF1D0</span></code> 字符表、<code class="inline-code"><span class="vs-number">0x00A8C584</span></code> 配置指针、<code class="inline-code"><span class="vs-number">0x00A90B44</span></code> / <code class="inline-code"><span class="vs-number">0x00A90C4C</span></code> 缓存</td>
+<td><code class="inline-code"><span class="vs-constant">MEM_IMAGE</span></code>，<code class="inline-code"><span class="vs-variable">AllocationBase</span>=<span class="vs-number">0x00490000</span></code></td>
+<td><code class="inline-code"><span class="vs-constant">S8</span></code> 全局常量或静态缓冲区，并非动态堆内存</td>
+</tr>
+<tr>
+<td><strong>本轮密钥指针 <code class="inline-code"><span class="vs-number">0x040F3F48</span></code></strong></td>
+<td><code class="inline-code"><span class="vs-variable">Type</span>=<span class="vs-number">0x00020000</span></code>（<code class="inline-code"><span class="vs-constant">MEM_PRIVATE</span></code>），<code class="inline-code"><span class="vs-variable">AllocationBase</span>=<span class="vs-number">0x040B0000</span></code></td>
+<td>Delphi 动态字符串数据区，由 <code class="inline-code">[[<span class="vs-number">0x00A8C584</span>]+<span class="vs-number">0xF938</span>]</code> 取得，非 PE 区段</td>
+</tr>
+<tr>
+<td>回放工作区 <code class="inline-code"><span class="vs-number">0x017FF954</span></code>、正文 <code class="inline-code"><span class="vs-number">0x017FF956</span></code>、S 盒 <code class="inline-code"><span class="vs-number">0x017FF978</span></code></td>
+<td><code class="inline-code"><span class="vs-constant">MEM_PRIVATE</span></code>（同 VA 在本轮属线程栈，<code class="inline-code"><span class="vs-variable">AllocationBase</span>=<span class="vs-number">0x01600000</span></code>）</td>
+<td><strong>函数栈局部变量（非堆）</strong>，取自 PID <code class="inline-code"><span class="vs-number">25424</span></code> 回放快照；相对 <code class="inline-code"><span class="vs-variable">EBP</span>=<span class="vs-number">0x017FFA7C</span></code>，分别为 <code class="inline-code">[<span class="vs-variable">EBP</span>-<span class="vs-number">0x128</span>]</code>、<code class="inline-code">[<span class="vs-variable">EBP</span>-<span class="vs-number">0x126</span>]</code>、<code class="inline-code">[<span class="vs-variable">EBP</span>-<span class="vs-number">0x104</span>]</code></td>
+</tr>
+<tr>
+<td><strong>本轮动态执行桥 <code class="inline-code"><span class="vs-number">0x7FAC0000</span></code></strong></td>
+<td><code class="inline-code"><span class="vs-constant">MEM_PRIVATE</span></code> / <code class="inline-code"><span class="vs-constant">PAGE_EXECUTE_READWRITE</span></code>，已提交 <code class="inline-code">[<span class="vs-number">0x7FAC0000</span>, <span class="vs-number">0x7FE91000</span>)</code></td>
+<td>动态申请的可执行私有代码区，不属于 PE 区段，也不同于普通栈或字符串堆</td>
+</tr>
+</tbody>
+</table></div>
+<p>需要留意两个调试细节：</p>
+<ul>
+<li>MCP 内存接口返回的 <code class="inline-code"><span class="vs-variable">type</span>: <span class="vs-constant">MEM_COMMIT</span></code> 实际对应页的<strong>提交状态（State）</strong>，并非区分映像（<code class="inline-code"><span class="vs-constant">MEM_IMAGE</span></code>）和私有内存（<code class="inline-code"><span class="vs-constant">MEM_PRIVATE</span></code>）的 <code class="inline-code"><span class="vs-variable">Type</span></code>。</li>
+<li>页面权限为 <code class="inline-code"><span class="vs-constant">RWX</span></code> 或类型为 <code class="inline-code"><span class="vs-constant">MEM_PRIVATE</span></code> 本身不足以断定“来自堆”或具体分配器（<code class="inline-code"><span class="vs-variable">HeapAlloc</span></code> / <code class="inline-code"><span class="vs-variable">VirtualAlloc</span></code>）；本文中“栈”与“字符串区”是通过数据结构和 <code class="inline-code"><span class="vs-variable">EBP</span></code> 寻址特征区分的。</li>
+</ul>
+<h3 id="section-12">虚拟化入口与动态执行桥</h3>
+<p>各虚拟化函数从原生入口跳往内嵌节 #14 中的跳板，压入加密常量并进入 <code class="inline-code"><span class="vs-number">0x00ABCA54</span></code> 后，VM 解释器用运行时密钥解码出起始 VM 指令编号（详见 <span class="artifact-ref" title="原始私有附件未随公开版发布">vm_entry_mapping.json</span>）：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>原生入口 VA</th>
+<th>原生跳板 VA</th>
+<th>解码后的 VM 起始编号</th>
+<th>内存归属</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code></td>
+<td><code class="inline-code"><span class="vs-number">0x00FD1563</span></code></td>
+<td><code class="inline-code"><span class="vs-number">0x6A0A</span></code></td>
+<td>均在 <code class="inline-code"><span class="vs-constant">MEM_IMAGE</span></code> / <code class="inline-code"><span class="vs-constant">S8</span></code>；入口在节 #1，跳板在节 #14</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x00A5CFD0</span></code></td>
+<td><code class="inline-code"><span class="vs-number">0x00FCBCA2</span></code></td>
+<td><code class="inline-code"><span class="vs-number">0x4581</span></code></td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x009C018C</span></code></td>
+<td><code class="inline-code"><span class="vs-number">0x00FCE1A5</span></code></td>
+<td><code class="inline-code"><span class="vs-number">0x54B2</span></code></td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x009BF0D0</span></code></td>
+<td><code class="inline-code"><span class="vs-number">0x00FC27D9</span></code></td>
+<td><code class="inline-code"><span class="vs-number">0x0AB3</span></code></td>
+<td>同上</td>
+</tr>
+</tbody>
+</table></div>
+<p>以 <code class="inline-code"><span class="vs-number">0x009C018C</span></code> 为例：它先跳至 <code class="inline-code"><span class="vs-number">0x00FCE1A5</span></code>，执行 <code class="inline-code"><span class="vs-variable">push</span> <span class="vs-number">0x8ED67F84</span></code> 后进入 <code class="inline-code"><span class="vs-number">0x00ABCA54</span></code>，与运行时解码键 <code class="inline-code"><span class="vs-number">0x8ED62B36</span></code> 异或得到起始编号 <code class="inline-code"><span class="vs-number">0x54B2</span></code>。可见 <strong><code class="inline-code"><span class="vs-constant">VM</span> <span class="vs-number">0x54B2</span></code> 只是虚拟机指令索引，既不是进程 VA，也不能当作主模块 RVA</strong>；同时多条入口的首条原生指令会共用同一记录块地址，也不能将记录地址误认为函数入口。</p>
+<p>此外，分组函数 <code class="inline-code"><span class="vs-number">0x009BE870</span></code> 虽然入口在 <code class="inline-code"><span class="vs-constant">S8</span></code> 映像内，但内部会跳转到动态分配的可执行桥接区：</p>
+<section class="code-block"><div class="code-bar"><span>text</span><button class="copy" type="button">复制代码</button></div><pre><code><span class="vs-number">0x009BE870</span>（<span class="vs-constant">S8</span> / 内嵌节 #<span class="vs-number">1</span>）
+<span class="vs-string">  → call 0x00ABCBA4（S8 / 内嵌节 #8）</span>
+  → <span class="vs-variable">jmp</span> <span class="vs-variable">dword</span> <span class="vs-variable">ptr</span> [<span class="vs-number">0x00B3FBE8</span>]
+<span class="vs-string">  → 0x7FAC0000（PID 9280 的 MEM_PRIVATE / RWX 代码区）</span>
+</code></pre></section><p>这类私有地址每次启动都可能变化：旧快照中的桥接区 <code class="inline-code"><span class="vs-number">0x7ED00000</span></code> 在本轮已变为 <code class="inline-code"><span class="vs-constant">MEM_FREE</span></code>，配置对象也从旧快照的 <code class="inline-code"><span class="vs-number">0x03FD2418</span></code> / 密钥指针 <code class="inline-code"><span class="vs-number">0x04013F48</span></code> 变为本轮的 <code class="inline-code"><span class="vs-number">0x040B2418</span></code> / <code class="inline-code"><span class="vs-number">0x040F3F48</span></code>，因此不能将动态地址当作跨重启固定偏移。至于系统 API <code class="inline-code"><span class="vs-function">GetUserNameW</span></code>（<code class="inline-code"><span class="vs-variable">advapi32.dll</span> + <span class="vs-number">0x23460</span> = <span class="vs-number">0x765A3460</span></code>）与 <code class="inline-code"><span class="vs-function">CharLowerBuffW</span></code>（<code class="inline-code"><span class="vs-variable">user32.dll</span> + <span class="vs-number">0xB5E50</span> = <span class="vs-number">0x74FF5E50</span></code>），则始终位于各自系统 DLL 的 <code class="inline-code">.<span class="vs-variable">text</span></code> 节中。</p>
+<h2 id="section-13">完整生成算法</h2>
+<h3 id="section-14">标志位 0x00E0 的来源</h3>
+<p>机器码解密后开头的 2 字节字段 <strong><code class="inline-code"><span class="vs-number">0x00E0</span></code></strong>（小端序 <code class="inline-code"><span class="vs-number">E0 00</span></code>）不是写死在编码函数里的魔数，而是一个<strong>由 Enigma 配置开关动态算出的 16 位特征选择位掩码（bitmask）</strong>，用来标明本样本启用了哪些硬件/环境检测项：</p>
+<section class="code-block"><div class="code-bar"><span>text</span><button class="copy" type="button">复制代码</button></div><pre><code>  <span class="vs-number">0x0020</span>  (<span class="vs-variable">Windows</span> 产品密钥)
+| <span class="vs-number">0x0040</span>  (硬盘标识)
+| <span class="vs-number">0x0080</span>  (小写 <span class="vs-variable">Windows</span> 用户名)
+──────────────────────────────
+= <span class="vs-number">0x00E0</span>  (二进制 <span class="vs-number">0000</span> <span class="vs-number">0000</span> <span class="vs-number">1110</span> <span class="vs-number">0000</span>，仅 <span class="vs-variable">bit</span> <span class="vs-number">5</span>、<span class="vs-number">6</span>、<span class="vs-number">7</span> 置 <span class="vs-number">1</span>)
+</code></pre></section><p>在二进制与 VM 执行轨迹（<span class="artifact-ref" title="原始私有附件未随公开版发布">emulated_trace.txt</span> 与回放快照）中，它的生成、累加与传递路径可逐层定位如下：</p>
+<ol>
+<li><strong>源头开关位于保护器配置对象</strong>：主程序全局指针 <code class="inline-code">[<span class="vs-number">0x00A8C584</span>]</code> 指向 Enigma 运行时配置对象（离线快照地址 <code class="inline-code"><span class="vs-number">0x03FD2418</span></code>，本轮 PID <code class="inline-code"><span class="vs-number">9280</span></code> 为 <code class="inline-code"><span class="vs-number">0x040B2418</span></code>）。该对象自偏移 <code class="inline-code">+<span class="vs-number">0x6B0</span></code> 起按顺序存放了 <strong>8 个 1 字节布尔开关</strong>，分别控制 8 个特征位（<code class="inline-code"><span class="vs-number">0x0001</span></code>～<code class="inline-code"><span class="vs-number">0x0080</span></code>）。在本样本中，前 5 个开关全为 <code class="inline-code"><span class="vs-number">0x00</span></code>（禁用），仅最后 3 个为 <code class="inline-code"><span class="vs-number">0x01</span></code>（启用）：</li>
+</ol>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>掩码位</th>
+<th>配置对象偏移</th>
+<th style="text-align:right">快照实测值</th>
+<th>对应特征来源</th>
+<th>摘要缓冲区偏移（32 字节）</th>
+<th>公开演示 CRC32 → 低16位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x0001</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x6B0</span></code></td>
+<td style="text-align:right"><code class="inline-code"><span class="vs-number">0x00</span></code>（关）</td>
+<td>未启用特征 1</td>
+<td><code class="inline-code">+<span class="vs-number">0x00</span></code>（全 0）</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x0002</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x6B8</span></code></td>
+<td style="text-align:right"><code class="inline-code"><span class="vs-number">0x00</span></code>（关）</td>
+<td>未启用特征 2</td>
+<td><code class="inline-code">+<span class="vs-number">0x04</span></code>（全 0）</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x0004</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x6C8</span></code></td>
+<td style="text-align:right"><code class="inline-code"><span class="vs-number">0x00</span></code>（关）</td>
+<td>未启用特征 3</td>
+<td><code class="inline-code">+<span class="vs-number">0x08</span></code>（全 0）</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x0008</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x6C0</span></code></td>
+<td style="text-align:right"><code class="inline-code"><span class="vs-number">0x00</span></code>（关）</td>
+<td>未启用特征 4</td>
+<td><code class="inline-code">+<span class="vs-number">0x0C</span></code>（全 0）</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x0010</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x6D0</span></code></td>
+<td style="text-align:right"><code class="inline-code"><span class="vs-number">0x00</span></code>（关）</td>
+<td>未启用特征 5</td>
+<td><code class="inline-code">+<span class="vs-number">0x10</span></code>（全 0）</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x0020</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x6D8</span></code></td>
+<td style="text-align:right"><strong><code class="inline-code"><span class="vs-number">0x01</span></code>（开）</strong></td>
+<td>Windows 产品密钥</td>
+<td><code class="inline-code">+<span class="vs-number">0x14</span></code></td>
+<td><code class="inline-code">BDEC0CD0</code> → <code class="inline-code">0CD0</code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x0040</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x6E0</span></code></td>
+<td style="text-align:right"><strong><code class="inline-code"><span class="vs-number">0x01</span></code>（开）</strong></td>
+<td>硬盘标识字符串</td>
+<td><code class="inline-code">+<span class="vs-number">0x18</span></code></td>
+<td><code class="inline-code">5F57E714</code> → <code class="inline-code">E714</code></td>
+</tr>
+<tr>
+<td><code class="inline-code"><span class="vs-number">0x0080</span></code></td>
+<td><code class="inline-code">+<span class="vs-number">0x6E8</span></code></td>
+<td style="text-align:right"><strong><code class="inline-code"><span class="vs-number">0x01</span></code>（开）</strong></td>
+<td>小写 Windows 用户名</td>
+<td><code class="inline-code">+<span class="vs-number">0x1C</span></code></td>
+<td><code class="inline-code"><span class="vs-number">62103653</span></code> → <code class="inline-code"><span class="vs-number">3653</span></code></td>
+</tr>
+</tbody>
+</table></div>
+<ol start="2">
+<li><strong>入口先解密 8 槽位摘要表</strong>：进入 ANSI 生成入口 <code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code>（VM <code class="inline-code"><span class="vs-number">0x6A0A</span></code>）后，VM 在 <code class="inline-code"><span class="vs-number">0x6A21</span></code> 处调用原生辅助函数 <code class="inline-code"><span class="vs-number">0x009D5BF4</span></code>（内部调 <code class="inline-code"><span class="vs-number">0x009BF2B4</span></code>），使用配置对象 <code class="inline-code">+<span class="vs-number">0x34</span></code> 处的 256 字节密钥表解密 <code class="inline-code">+<span class="vs-number">0x30</span></code> 指向的 32 字节加密缓存（快照位于 <code class="inline-code"><span class="vs-number">0x03FD1660</span></code>），还原出 8 个 DWORD 摘要到栈缓冲区（<code class="inline-code"><span class="vs-number">0x017FFADC</span></code>）：前 5 项全为 <code class="inline-code"><span class="vs-number">0</span></code>，后 3 项正是上述三个 CRC32。</li>
+<li><strong>字段选择函数 <code class="inline-code"><span class="vs-number">0x00A5CFD0</span></code> 逐项累加出 <code class="inline-code"><span class="vs-number">0x00E0</span></code></strong>：随后 <code class="inline-code"><span class="vs-number">0x6A24</span></code> 调用字段选择函数 <code class="inline-code"><span class="vs-number">0x00A5CFD0</span></code>（VM <code class="inline-code"><span class="vs-number">0x4581</span>..<span class="vs-number">0x45C5</span></code>）。它以配置对象为基址，依次测试那 8 个开关字节（对应 VM 指令 <code class="inline-code"><span class="vs-number">0x4589</span></code>、<code class="inline-code"><span class="vs-number">0x4590</span></code>、<code class="inline-code"><span class="vs-number">0x4597</span></code>、<code class="inline-code"><span class="vs-number">0x459E</span></code>、<code class="inline-code"><span class="vs-number">0x45A5</span></code>、<code class="inline-code"><span class="vs-number">0x45AC</span></code>、<code class="inline-code"><span class="vs-number">0x45B3</span></code>、<code class="inline-code"><span class="vs-number">0x45BA</span></code>），同时用寄存器 <code class="inline-code"><span class="vs-variable">bx</span></code> 累加位掩码：
+<ul>
+<li>前 5 个开关均测得 <code class="inline-code"><span class="vs-number">0</span></code>，全部跳过，<code class="inline-code"><span class="vs-variable">bx</span></code> 保持 <code class="inline-code"><span class="vs-number">0x0000</span></code>。</li>
+<li><code class="inline-code">+<span class="vs-number">0x6D8</span></code> 为 <code class="inline-code"><span class="vs-number">1</span></code> → 读取 <code class="inline-code">+<span class="vs-number">0x14</span></code> 的低 16 位 <code class="inline-code">0CD0</code> 存入输出数组，执行 <code class="inline-code"><span class="vs-variable">bx</span> |= <span class="vs-number">0x0020</span></code>（<code class="inline-code"><span class="vs-variable">bx</span> = <span class="vs-number">0x0020</span></code>，VM <code class="inline-code"><span class="vs-number">0x45B1</span></code>）。</li>
+<li><code class="inline-code">+<span class="vs-number">0x6E0</span></code> 为 <code class="inline-code"><span class="vs-number">1</span></code> → 读取 <code class="inline-code">+<span class="vs-number">0x18</span></code> 的低 16 位 <code class="inline-code">E714</code> 存入输出数组，执行 <code class="inline-code"><span class="vs-variable">bx</span> |= <span class="vs-number">0x0040</span></code>（<code class="inline-code"><span class="vs-variable">bx</span> = <span class="vs-number">0x0060</span></code>，VM <code class="inline-code"><span class="vs-number">0x45B8</span></code>）。</li>
+<li><code class="inline-code">+<span class="vs-number">0x6E8</span></code> 为 <code class="inline-code"><span class="vs-number">1</span></code> → 读取 <code class="inline-code">+<span class="vs-number">0x1C</span></code> 的低 16 位 <code class="inline-code"><span class="vs-number">3653</span></code> 存入输出数组，执行 <code class="inline-code"><span class="vs-variable">bx</span> |= <span class="vs-number">0x0080</span></code>（<code class="inline-code"><span class="vs-variable">bx</span> = <span class="vs-number">0x00E0</span></code>，VM <code class="inline-code"><span class="vs-number">0x45BE</span></code>）。</li>
+</ul>
+</li>
+<li><strong><code class="inline-code"><span class="vs-number">0x00E0</span></code> 在正文组装与校验时的双向作用</strong>：<code class="inline-code"><span class="vs-number">0x00A5CFD0</span></code> 将累加结果 <code class="inline-code"><span class="vs-number">0x00E0</span></code>（经 <code class="inline-code"><span class="vs-variable">edx</span></code>）、3 个低 16 位摘要指针（<code class="inline-code"><span class="vs-variable">ecx</span></code>）及 16 字节 RC4 密钥（<code class="inline-code"><span class="vs-variable">eax</span></code>）传入核心函数 <code class="inline-code"><span class="vs-number">0x009C018C</span></code>（VM <code class="inline-code"><span class="vs-number">0x54B2</span></code>）。在 VM <code class="inline-code"><span class="vs-number">0x54C7</span>..<span class="vs-number">0x54D4</span></code> 中，程序一边把 <code class="inline-code"><span class="vs-number">0x00E0</span></code> 写入正文第 0～1 字节，一边将 <code class="inline-code"><span class="vs-number">0x00E0</span></code> 逐位右移扫描全部 16 个比特（统计共有 3 个置位），从而确定正文总长度为 <code class="inline-code"><span class="vs-number">2</span> + <span class="vs-number">3</span> × <span class="vs-number">2</span> = <span class="vs-number">8</span></code> 字节。同理，外部验签/注册解码在 RC4 解密出正文后，也要先读取开头的 <code class="inline-code"><span class="vs-number">0x00E0</span></code>，才能知道后续字节对应的是哪几项硬件特征。</li>
+</ol>
+<h3 id="section-15">1. 构造正文</h3>
+<p>将标志位 <code class="inline-code"><span class="vs-number">0x00E0</span></code> 与 3 个低 16 位摘要按<strong>小端序</strong>依次拼接为 8 字节正文：</p>
+<section class="code-block"><div class="code-bar"><span>text</span><button class="copy" type="button">复制代码</button></div><pre><code>字段：  00E0   0CD0   E714   <span class="vs-number">3653</span>
+字节：  E0 <span class="vs-number">00</span>  D0 0C  <span class="vs-number">14</span> E7  <span class="vs-number">53</span> <span class="vs-number">36</span>
+正文：  E000D00C14E75336                   （<span class="vs-number">8</span> 字节）
+</code></pre></section><h3 id="section-16">2. 计算前缀校验</h3>
+<p>对这 8 字节正文计算标准 IEEE CRC32，再取低 16 位作小端序前缀（不参与后续加密）：</p>
+<section class="code-block"><div class="code-bar"><span>text</span><button class="copy" type="button">复制代码</button></div><pre><code><span class="vs-function">CRC32</span>(正文)          = 1CC696C5
+<span class="vs-function">CRC32</span>(正文) &amp; FFFF   = 96C5
+校验的小端字节       = C5 <span class="vs-number">96</span>
+</code></pre></section><p>CRC32 实现在 <code class="inline-code"><span class="vs-number">0x009BE83C</span></code>，采用反射多项式 <code class="inline-code"><span class="vs-number">0xEDB88320</span></code>、初值 <code class="inline-code"><span class="vs-number">0xFFFFFFFF</span></code> 与结果异或 <code class="inline-code"><span class="vs-number">0xFFFFFFFF</span></code>，与 Python 标准库 <code class="inline-code"><span class="vs-function">zlib.crc32</span>()</code> 完全一致。</p>
+<h3 id="section-17">3. RC4 加密正文</h3>
+<p>实际运行时16字节RC4密钥已隐藏。以下数值是人工设定的公开测试密钥00至0F，仅用于演示，不属于目标样本：</p>
+<section class="code-block"><div class="code-bar"><span>text</span><button class="copy" type="button">复制代码</button></div><pre><code><span class="vs-number">00</span> <span class="vs-number">01</span> <span class="vs-number">02</span> <span class="vs-number">03</span> <span class="vs-number">04</span> <span class="vs-number">05</span> <span class="vs-number">06</span> <span class="vs-number">07</span> <span class="vs-number">08</span> <span class="vs-number">09</span> 0A 0B 0C 0D 0E 0F
+</code></pre></section><blockquote>
+<p>真实密钥由当前样本运行时配置提供，其值未纳入公开文件。回放轨迹中VM 0x54B2入口处EAX指向密钥，EDX为0xE0，ECX指向三个16位摘要；示例改用公开测试密钥，不代表目标配置。</p>
+</blockquote>
+<p>RC4 采用标准流程：每次先以 <code class="inline-code"><span class="vs-variable">S</span>[<span class="vs-variable">i</span>] = <span class="vs-variable">i</span></code> 通过 <code class="inline-code"><span class="vs-number">0x009BF378</span></code>（KSA）初始化 S 盒，再由 <code class="inline-code"><span class="vs-number">0x009BF1E8</span></code>（PRGA）从 <code class="inline-code"><span class="vs-variable">i</span> = <span class="vs-variable">j</span> = <span class="vs-number">0</span></code> 开始生成密钥流并加密（不丢弃前导字节），且<strong>仅加密 8 字节正文，不加密前面 2 字节校验前缀</strong>：</p>
+<section class="code-block"><div class="code-bar"><span>text</span><button class="copy" type="button">复制代码</button></div><pre><code><span class="vs-function">RC4</span>(key, E000D00C14E75336) = 099C90F553054AFA
+校验前缀 || RC4 正文       = C596099C90F553054AFA   （<span class="vs-number">10</span> 字节）
+</code></pre></section><h3 id="section-18">4. 自定义十六进制编码和分组</h3>
+<p>将上述 10 字节逐字节拆为高、低两个 4 位半字节（nibble），使用位于 <code class="inline-code"><span class="vs-number">0x009BF1D0</span></code> 的字符表 <code class="inline-code"><span class="vs-string">ABCDEF1234567890-</span></code> 映射：前 16 个字符负责半字节替换，末尾 <code class="inline-code">-</code> 用于每 5 位分组（<code class="inline-code"><span class="vs-number">0x009BECCC</span></code> 处虽有相同串，但经 VM <code class="inline-code"><span class="vs-number">0x0AE0</span></code> / <code class="inline-code"><span class="vs-number">0x0AEE</span></code> 操作数核对，本路径实际使用的是 <code class="inline-code"><span class="vs-number">0x009BF1D0</span></code>）：</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>半字节</th>
+<th><span class="vs-number">0</span></th>
+<th><span class="vs-number">1</span></th>
+<th><span class="vs-number">2</span></th>
+<th><span class="vs-number">3</span></th>
+<th><span class="vs-number">4</span></th>
+<th><span class="vs-number">5</span></th>
+<th><span class="vs-number">6</span></th>
+<th><span class="vs-number">7</span></th>
+<th><span class="vs-number">8</span></th>
+<th><span class="vs-number">9</span></th>
+<th><span class="vs-number">A</span></th>
+<th><span class="vs-number">B</span></th>
+<th><span class="vs-number">C</span></th>
+<th><span class="vs-number">D</span></th>
+<th><span class="vs-number">E</span></th>
+<th><span class="vs-number">F</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>字符</td>
+<td><span class="vs-string">A</span></td>
+<td><span class="vs-string">B</span></td>
+<td><span class="vs-string">C</span></td>
+<td><span class="vs-string">D</span></td>
+<td><span class="vs-string">E</span></td>
+<td><span class="vs-string">F</span></td>
+<td><span class="vs-string">1</span></td>
+<td><span class="vs-string">2</span></td>
+<td><span class="vs-string">3</span></td>
+<td><span class="vs-string">4</span></td>
+<td><span class="vs-string">5</span></td>
+<td><span class="vs-string">6</span></td>
+<td><span class="vs-string">7</span></td>
+<td><span class="vs-string">8</span></td>
+<td><span class="vs-string">9</span></td>
+<td><span class="vs-string">0</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>编码与分组过程：</p>
+<section class="code-block"><div class="code-bar"><span>text</span><button class="copy" type="button">复制代码</button></div><pre><code>C596099C90F553054AFA
+    ↓ 使用上述字符表替换（<span class="vs-number">10</span> 字节 → <span class="vs-number">20</span> 字符）
+7F41A4474A0FFDAFE505
+    ↓ 每 <span class="vs-number">5</span> 字符插入 <span class="vs-string">'-'</span>
+7F41A-4474A-0FFDA-FE505
+</code></pre></section><p>等价 Python 实现如下：</p>
+<section class="code-block"><div class="code-bar"><span>python</span><button class="copy" type="button">复制代码</button></div><pre><code><span class="vs-variable">body</span> = <span class="vs-variable">struct</span>.<span class="vs-function">pack</span>(<span class="vs-string">'</span><span class="vs-string">&lt;4H</span><span class="vs-string">'</span>, <span class="vs-number">0x00E0</span>, <span class="vs-variable">hash1</span> &amp; <span class="vs-number">0xFFFF</span>,
+                   <span class="vs-variable">hash2</span> &amp; <span class="vs-number">0xFFFF</span>, <span class="vs-variable">hash3</span> &amp; <span class="vs-number">0xFFFF</span>)
+<span class="vs-variable">prefix</span> = <span class="vs-variable">struct</span>.<span class="vs-function">pack</span>(<span class="vs-string">'</span><span class="vs-string">&lt;H</span><span class="vs-string">'</span>, <span class="vs-variable">zlib</span>.<span class="vs-function">crc32</span>(<span class="vs-variable">body</span>) &amp; <span class="vs-number">0xFFFF</span>)
+<span class="vs-variable">raw</span> = <span class="vs-variable">prefix</span> + <span class="vs-function">rc4</span>(<span class="vs-variable">body</span>, <span class="vs-variable">key</span>)
+<span class="vs-variable">alphabet</span> = <span class="vs-string">'</span><span class="vs-string">ABCDEF1234567890</span><span class="vs-string">'</span>
+<span class="vs-variable">text</span> = <span class="vs-string">'</span><span class="vs-string">'</span>.<span class="vs-function">join</span>(<span class="vs-variable">alphabet</span>[<span class="vs-variable">b</span> &gt;&gt; <span class="vs-number">4</span>] + <span class="vs-variable">alphabet</span>[<span class="vs-variable">b</span> &amp; <span class="vs-number">15</span>] <span class="vs-keyword">for</span> <span class="vs-variable">b</span> in <span class="vs-variable">raw</span>)
+<span class="vs-variable">machine_id</span> = <span class="vs-string">'</span><span class="vs-string">-</span><span class="vs-string">'</span>.<span class="vs-function">join</span>(<span class="vs-variable">text</span>[<span class="vs-variable">i</span>:<span class="vs-variable">i</span>+<span class="vs-number">5</span>] <span class="vs-keyword">for</span> <span class="vs-variable">i</span> in <span class="vs-type">range</span>(<span class="vs-number">0</span>, <span class="vs-type">len</span>(<span class="vs-variable">text</span>), <span class="vs-number">5</span>))
+</code></pre></section><h2 id="section-19">复现与验证</h2>
+<p>独立加解密脚本仅依赖 Python 标准库，可在当前数据目录下直接运行：</p>
+<section class="code-block"><div class="code-bar"><span>powershell</span><button class="copy" type="button">复制代码</button></div><pre><code>python .\hwid-analysis\hwid.py --inputs .\hwid-analysis\observed_inputs.json
+python .\hwid-analysis\hwid.py --decode 7F41A-4474A-0FFDA-FE505
+</code></pre></section><ul>
+<li><code class="inline-code">--<span class="vs-variable">inputs</span></code>：根据原始输入重新算出目标机器码 <code class="inline-code">7F41A-4474A-0FFDA-FE505</code> 及各步中间值。</li>
+<li><code class="inline-code">--<span class="vs-function">decode</span></code>：逆向解出标志位 <code class="inline-code"><span class="vs-number">00E0</span></code>、三个 16 位短值 <code class="inline-code">0CD0 / E714 / <span class="vs-number">3653</span></code> 与校验状态 <code class="inline-code"><span class="vs-variable">checksum_valid</span>: <span class="vs-keyword">true</span></code>（注意：由于算法对每项输入先算 CRC32 再截断为低 16 位，逆向无法还原完整 32 位 CRC 或原始硬件字符串）。</li>
+</ul>
+<p>本次分析经过三层交叉验证：</p>
+<ol>
+<li><strong>现场调试核对</strong>：分别在三次 CRC32 入口断点记录精确输入字节与长度，并在返回后核对 32 位摘要；随后干净重启目标进程，仅设置一次硬件执行断点停在调用返回点 <code class="inline-code"><span class="vs-number">0x00A63204</span></code>，此时 <code class="inline-code"><span class="vs-variable">EAX</span> = <span class="vs-number">0x00A90B44</span></code>，内存中的机器码结果与目标完全一致。</li>
+<li><strong>原代码完整离线回放</strong>：<span class="artifact-ref" title="原始私有附件未随公开版发布">emulate.py</span> 基于生成器入口处的只读内存快照，用 Unicorn 连续执行 <code class="inline-code"><span class="vs-number">6</span>,<span class="vs-number">168</span>,<span class="vs-number">807</span></code> 条原始指令直至返回 <code class="inline-code"><span class="vs-number">0x00A63204</span></code>。除对临界区、线程 ID 与错误码等辅助系统 API 提供语义外，校验、加密、编码与分组全部运行原始 x86 与 VM 代码（251 个映射页中含模拟器使用的零页），最终在静态缓存中得到完全一致的结果。</li>
+<li><strong>6 组独立差分测试</strong>：<span class="artifact-ref" title="原始私有附件未随公开版发布">verify_differential.py</span> 在隔离的内存副本中替换 3 个硬件短值与 16 字节 RC4 密钥（包括原值、全 <code class="inline-code"><span class="vs-number">0000</span></code>、全 <code class="inline-code"><span class="vs-number">FFFF</span></code> 以及 3 组确定性随机值/密钥），实测原始 VM 在字符编码前输出的 10 字节均与 Python 重建代码 100% 吻合（字符编码部分另由完整回放和现场字符表验证），结果见 <span class="artifact-ref" title="原始私有附件未随公开版发布">differential.json</span>。</li>
+</ol>
+<p>离线重放与差分验证命令如下（依赖 Unicorn、Capstone、psutil 与 Windows Python 环境）：</p>
+<section class="code-block"><div class="code-bar"><span>powershell</span><button class="copy" type="button">复制代码</button></div><pre><code><span class="vs-variable">python</span> .\<span class="vs-variable">hwid</span><span class="vs-variable">-analysis</span>\<span class="vs-variable">emulate</span>.<span class="vs-variable">py</span> -<span class="vs-variable">-offline</span>
+<span class="vs-variable">python</span> .\<span class="vs-variable">hwid</span><span class="vs-variable">-analysis</span>\<span class="vs-variable">verify_differential</span>.<span class="vs-variable">py</span>
+</code></pre></section><blockquote>
+<p>说明：此前对全部指令做调试器单步曾导致样本提前退出，因此未采用那次残缺追踪作为算法依据，也未在缺乏更多证据时臆测其退出原因。</p>
+</blockquote>
+<h2 id="section-20">证据、结论与验证路径（Evidence → Finding → Path）</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>证据编号</th>
+<th>来源参考与复现方式</th>
+<th>哈希校验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E-01：目标样本与静态导入</td>
+<td><span class="artifact-ref" title="原始私有附件未随公开版发布">E-triage.md</span>；MCP <code class="inline-code"><span class="vs-function">module_get_main</span></code> / <code class="inline-code"><span class="vs-function">module_get_imports</span></code></td>
+<td><span class="artifact-ref" title="原始私有附件未随公开版发布">hashes.json</span></td>
+</tr>
+<tr>
+<td>E-02：现场输入、字符表与干净返回</td>
+<td><span class="artifact-ref" title="原始私有附件未随公开版发布">live_verification.json</span>（含原始 MCP 证据文件名）</td>
+<td>动态运行记录</td>
+</tr>
+<tr>
+<td>E-03：原代码完整回放与中间值</td>
+<td><span class="artifact-ref" title="原始私有附件未随公开版发布">emulation_result.json</span>；<code class="inline-code"><span class="vs-variable">emulate.py</span> --<span class="vs-variable">offline</span></code></td>
+<td><code class="inline-code"><span class="vs-string">hashes.json</span></code></td>
+</tr>
+<tr>
+<td>E-04：算法脚本与 6 组差分结果</td>
+<td><span class="artifact-ref" title="原始私有附件未随公开版发布">hwid.py</span>、<span class="artifact-ref" title="原始私有附件未随公开版发布">differential.json</span></td>
+<td><code class="inline-code"><span class="vs-string">hashes.json</span></code></td>
+</tr>
+<tr>
+<td>E-05：原始输入独立复算</td>
+<td><span class="artifact-ref" title="原始私有附件未随公开版发布">observed_inputs.json</span>、<span class="artifact-ref" title="原始私有附件未随公开版发布">standalone_result.json</span></td>
+<td><code class="inline-code"><span class="vs-string">hashes.json</span></code></td>
+</tr>
+<tr>
+<td>E-06：地址偏移、区段归属、VM 映射与流程图</td>
+<td><code class="inline-code"><span class="vs-string">address_catalog.json</span></code>、<code class="inline-code"><span class="vs-string">virtualquery.json</span></code>、<code class="inline-code"><span class="vs-string">vm_entry_mapping.json</span></code>、<code class="inline-code"><span class="vs-string">hwid-generation.mmd/.svg</span></code></td>
+<td><code class="inline-code"><span class="vs-string">hashes.json</span></code></td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>结论编号</th>
+<th>核心结论</th>
+<th>支撑证据</th>
+<th>置信度与位置</th>
+<th>当前状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F-01</td>
+<td>三个 16 位摘要分别来自 Windows 产品密钥、硬盘标识与小写用户名（含 NUL）</td>
+<td>E-02、E-05</td>
+<td>高；<code class="inline-code"><span class="vs-number">0x00A31F74</span></code> / <code class="inline-code"><span class="vs-number">0x00A3395E</span></code> / <code class="inline-code"><span class="vs-number">0x00A3116A</span></code></td>
+<td>已验证</td>
+</tr>
+<tr>
+<td>F-02</td>
+<td><code class="inline-code"><span class="vs-number">0x00E0</span></code> 由配置开关 <code class="inline-code"><span class="vs-string">+0x6D8/+0x6E0/+0x6E8</span></code> 累加而来，并与短值、CRC 前缀、RC4、自定义编码组成最终机器码</td>
+<td>E-02～E-05</td>
+<td>高；<code class="inline-code"><span class="vs-number">0x00A5D0C4</span></code>、<code class="inline-code"><span class="vs-number">0x00A5CFD0</span></code>、VM <code class="inline-code"><span class="vs-number">0x4581</span></code> / <code class="inline-code"><span class="vs-number">0x54B2</span></code></td>
+<td>已复现与差分</td>
+</tr>
+<tr>
+<td>F-03</td>
+<td>可从机器码逆解出标志 <code class="inline-code"><span class="vs-number">0x00E0</span></code> 与三个短值，但完整硬件信息已因 CRC32 截断丢失</td>
+<td>E-04、E-05</td>
+<td>高；<code class="inline-code"><span class="vs-variable">hwid.decode</span></code></td>
+<td>已验证</td>
+</tr>
+<tr>
+<td>F-04</td>
+<td>算法核心在 <code class="inline-code"><span class="vs-constant">MEM_IMAGE</span></code> 区段 <code class="inline-code"><span class="vs-constant">S8</span></code>，分组经由私有代码桥，密钥、栈与静态缓存归属明确</td>
+<td>E-02、E-03、E-06</td>
+<td>高；地址表 / <code class="inline-code"><span class="vs-variable">VirtualQueryEx</span></code> / VM 跳板</td>
+<td>已交叉验证</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>P-01（调用链路）</strong>：硬件采集 → 三次 CRC32（E-02）→ 开关累加 <code class="inline-code"><span class="vs-number">0x00E0</span></code> 与低 16 位选择（<code class="inline-code"><span class="vs-number">0x00A5CFD0</span></code>）→ VM <code class="inline-code"><span class="vs-number">0x54B2</span></code> 拼装正文、算校验前缀、RC4 加密 → 自定义编码分组 → ANSI 缓存（E-03、E-04）。</li>
+<li><strong>P-02（独立复算）</strong>：<code class="inline-code"><span class="vs-string">observed_inputs.json</span></code> → <code class="inline-code"><span class="vs-function">hashes_from_inputs</span></code> → <code class="inline-code"><span class="vs-function">generate</span></code> → 与现场及原代码回放比对（E-02～E-05）。</li>
+<li><strong>P-03（内存定位）</strong>：实际 VA → 主模块 RVA → <code class="inline-code"><span class="vs-constant">S8</span></code> 与内嵌 PE 节号 → <code class="inline-code"><span class="vs-variable">VirtualQueryEx</span></code> 内存类型与基址 → 核对 VM 跳板与动态桥接指针（E-06）。</li>
+</ul>
+<h2 id="section-21">当前状态与边界</h2>
+<ul>
+<li><strong>调试器现场状态</strong>：保持暂停在 <code class="inline-code"><span class="vs-number">0x00A63204</span></code>，仅保留 1 个已命中的硬件执行断点并已标注算法节点注释；<code class="inline-code"><span class="vs-function">patch_list</span></code> 为空，未篡改注册状态或原始 EXE。</li>
+<li><strong>适用边界</strong>：重建脚本针对本样本实际启用的 <code class="inline-code"><span class="vs-number">0x00E0</span></code> 组合；6 组差分验证了短值与密钥变化，但未穷举其余 5 个未启用硬件位（<code class="inline-code"><span class="vs-number">0x0001</span></code>～<code class="inline-code"><span class="vs-number">0x0010</span></code>）、所有硬盘型号序列号格式、旧版 Windows 分支或特殊系统语言环境下的用户名转换。若迁移到其他样本或配置，需重新捕获其启用标志、规范化输入字节与 16 字节 RC4 密钥，并按主模块 RVA 复核地址。</li>
+<li><strong>行为定性</strong>：本次仅针对本地机器码算法做逆向分析，无外部联网注册请求，不作恶意行为或 IOC 判定。</li>
+</ul>
+<p>建议后续在其他样本上复核时，优先在三个 CRC32 调用点及生成函数返回点下硬件执行断点，直接抓取精确字节与长度，避免仅凭界面文本或经验猜测。</p>
+</article><footer>正文源文件：<span class="artifact-ref" title="原始私有附件未随公开版发布">2026-11-30_reverse-game1-hwid-report.md</span> · 已内嵌样式与高亮，无需联网。</footer></main></div><script>
+document.querySelectorAll('.copy').forEach(button=>button.addEventListener('click',async()=>{
+ const code=button.closest('.code-block').querySelector('code');
+ try{await navigator.clipboard.writeText(code.textContent);button.textContent='已复制'}
+ catch(e){const range=document.createRange();range.selectNodeContents(code);getSelection().removeAllRanges();getSelection().addRange(range);button.textContent='已选中'}
+ setTimeout(()=>button.textContent='复制代码',1800)
+}));
+const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting)document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+entry.target.id))}),{rootMargin:'-5% 0px -75% 0px'});
+document.querySelectorAll('h2[id],h3[id]').forEach(h=>observer.observe(h));
+document.querySelectorAll('.flow-card').forEach(card=>{
+ const svg=card.querySelector('svg'),viewport=card.querySelector('.flow-scroll');
+ const w=Number(svg.dataset.nativeWidth),h=Number(svg.dataset.nativeHeight);let scale=1;
+ const set=value=>{scale=Math.min(2.5,Math.max(.2,value));svg.style.width=Math.round(w*scale)+'px';svg.style.height=Math.round(h*scale)+'px';svg.dataset.scale=String(scale)};
+ card.querySelectorAll('[data-zoom]').forEach(button=>button.addEventListener('click',()=>{
+   const action=button.dataset.zoom;set(action==='fit'?viewport.clientWidth/w:action==='reset'?1:scale*(action==='in'?1.2:1/1.2));
+ }));set(1);
+});
+</script><script>
+document.querySelectorAll('[data-public-svg]').forEach(a=>a.addEventListener('click',e=>{
+ e.preventDefault();const svg=document.querySelector('.flow-card svg').cloneNode(true);svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
+ const original=document.querySelector('.flow-card svg');svg.setAttribute('width',original.dataset.nativeWidth);svg.setAttribute('height',original.dataset.nativeHeight);svg.style.width='';svg.style.height='';
+ const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'}));
+ window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);
+}));
+document.querySelectorAll('[data-public-mermaid]').forEach(a=>a.addEventListener('click',()=>{document.querySelector('#public-diagram-source').open=true}));
+</script></body></html>
