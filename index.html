@@ -1,12 +1,13 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="MaiDrmBuster 分析资料：HWID 生成算法、补丁执行差异与游戏名称及发售日期清单。">
-  <link rel="icon" href="data:,">
-  <title>MaiDrmBuster 分析资料</title>
-  <style>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="MaiDrmBuster 分析资料：HWID 生成算法、补丁执行差异与游戏名称及发售日期清单。" name="description"/>
+<link href="data:," rel="icon"/>
+<title>MaiDrmBuster 分析资料</title>
+<style>
     :root{color-scheme:light dark;--bg:#f3f5f8;--panel:#fff;--text:#20252d;--muted:#5e6979;--line:#d9dfe7;--accent:#006db6;--tag:#eaf3fa}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
     a{color:var(--accent);text-underline-offset:4px;overflow-wrap:anywhere}a:focus-visible{outline:3px solid var(--accent);outline-offset:5px;border-radius:3px}
@@ -20,39 +21,39 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <p class="eyebrow">ANALYZE OF MAIDRMBUSTER</p>
-      <h1>MaiDrmBuster 分析资料</h1>
-      <p>在浏览器中阅读算法报告与游戏资料清单，或前往 GitHub 查看 Markdown 原文。</p>
-    </header>
-    <main>
-      <h2>在线阅读</h2>
-      <div class="cards">
-        <article class="card">
-          <span class="tag">HTML · 公开脱敏版</span>
-          <h3>HWID 生成算法分析</h3>
-          <p>硬件信息采集、CRC32、RC4 与机器码编码流程，附函数地址表及可缩放流程图。数值示例采用合成数据。</p>
-          <a class="open" href="Enigma_HWID_Generate_Analyze.html">阅读 HWID 分析 →</a>
-        </article>
-        <article class="card">
-          <span class="tag">HTML · 可搜索清单</span>
-          <h3>游戏中日文名与发售日期</h3>
-          <p>351 条原始记录，列出中日文名称、版本日期及资料来源，保留待核标记。支持筛选和 CSV 导出。</p>
-          <a class="open" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.html">查看游戏清单 →</a>
-        </article>
-      </div>
-      <p class="downloads">表格下载：<a href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.csv" download>游戏名称与发售日期 CSV</a></p>
-      <h2>Markdown 分析报告</h2>
-      <ul class="reports">
-        <li><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md">game1 执行差异与 Mai@KF 补丁生效原因</a><small>补丁机制、RC4 节解密密钥生成链与注册表授权判定。</small></li>
-        <li><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md">Mai@KF.dll 逆向分析报告</a></li>
-        <li><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/antidebug-report.md">反调试分析报告</a></li>
-        <li><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/reverse-startup-game1-report.md">startup 与 game1 关系分析报告</a></li>
-        <li><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.md">游戏名称与发售日期清单原文</a></li>
-      </ul>
-    </main>
-    <footer><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster">在 GitHub 查看仓库</a> · KiDisplayBlueScreen / Analyze_Of_MaiDrmBuster</footer>
-  </div>
+<div class="wrap">
+<header>
+<p class="eyebrow">ANALYZE OF MAIDRMBUSTER</p>
+<h1>MaiDrmBuster 分析资料</h1>
+<p>在浏览器中阅读算法报告与游戏资料清单，或前往 GitHub 查看 Markdown 原文。</p>
+</header>
+<main>
+<h2>在线阅读</h2>
+<div class="cards">
+<article class="card">
+<span class="tag">HTML · 公开脱敏版</span>
+<h3>HWID 生成算法分析</h3>
+<p>硬件信息采集、CRC32、RC4 与机器码编码流程，附函数地址表及可缩放流程图。数值示例采用合成数据。</p>
+<a class="open" href="Enigma_HWID_Generate_Analyze.html">阅读 HWID 分析 →</a>
+</article>
+<article class="card">
+<span class="tag">HTML · 可搜索清单</span>
+<h3>游戏中日文名与发售日期</h3>
+<p>351 条原始记录，列出中日文名称、版本日期及资料来源，保留待核标记。支持筛选和 CSV 导出。</p>
+<a class="open" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.html">查看游戏清单 →</a>
+</article>
+</div>
+<p class="downloads">表格下载：<a download="" href="mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.csv">游戏名称与发售日期 CSV</a></p>
+<h2>更多分析报告</h2>
+<ul class="reports">
+<li><a href="game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">game1 执行差异与 Mai@KF 补丁生效原因</a><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/game1_org_cra%E4%B8%8Egame1_org%E6%89%A7%E8%A1%8C%E5%B7%AE%E5%BC%82%E5%8F%8AMai%40KF%E8%A1%A5%E4%B8%81%E7%94%9F%E6%95%88%E5%8E%9F%E5%9B%A0%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md" style="font-size:12px;margin-left:12px">Markdown 原文</a><small>补丁机制、RC4 节解密密钥生成链与注册表授权判定。</small></li>
+<li><a href="Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.html">Mai@KF.dll 逆向分析报告</a><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/Mai%40KF.dll%E9%80%86%E5%90%91%E5%88%86%E6%9E%90%E6%8A%A5%E5%91%8A.md" style="font-size:12px;margin-left:12px">Markdown 原文</a></li>
+<li><a href="antidebug-report.html">反调试分析报告</a><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/antidebug-report.md" style="font-size:12px;margin-left:12px">Markdown 原文</a></li>
+<li><a href="reverse-startup-game1-report.html">startup 与 game1 关系分析报告</a><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/reverse-startup-game1-report.md" style="font-size:12px;margin-left:12px">Markdown 原文</a></li>
+<li><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster/blob/main/mdb_table_%E6%B8%B8%E6%88%8F%E4%B8%AD%E6%97%A5%E6%96%87%E5%90%8D%E4%B8%8E%E5%8F%91%E5%94%AE%E6%97%A5%E6%9C%9F.md">游戏名称与发售日期清单原文</a></li>
+</ul>
+</main>
+<footer><a href="https://github.com/KiDisplayBlueScreen/Analyze_Of_MaiDrmBuster">在 GitHub 查看仓库</a> · KiDisplayBlueScreen / Analyze_Of_MaiDrmBuster</footer>
+</div>
 </body>
 </html>

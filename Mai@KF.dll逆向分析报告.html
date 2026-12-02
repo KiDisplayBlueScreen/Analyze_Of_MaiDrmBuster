@@ -1,0 +1,297 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MaiDrmBuster / Mai@KF.dll 逆向分析报告</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth}body{overflow-wrap:anywhere;margin:0;background:#1e1e1e;color:#d4d4d4;font:16px/1.8 system-ui,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:1100px;padding:28px 26px 70px;margin:auto;min-width:0}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;border-bottom:1px solid #444;padding-bottom:8px}h3{margin-top:28px}a{color:#9cdcfe;overflow-wrap:anywhere}code{font:14px/1.65 Consolas,monospace;color:#9cdcfe;background:#282828;padding:2px 5px;border-radius:3px;overflow-wrap:anywhere}pre{overflow:auto;background:#181818;border:1px solid #3a3a3a;padding:16px;border-radius:6px}pre code{padding:0;background:none;color:#d4d4d4;white-space:pre;overflow-wrap:normal}.scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;min-width:500px;width:100%;font-size:14px}th,td{border:1px solid #444;padding:10px;text-align:left;vertical-align:top}th{background:#2d2d30}blockquote,.notice{margin:18px 0;border-left:4px solid #4ec9b0;padding:10px 16px;background:#24332e}details{padding:12px 16px;border:1px solid #444;border-radius:6px}summary{cursor:pointer}nav ul{padding-left:20px}.k,.kd,.kn{color:#569cd6}.s,.s1,.s2,.sa,.sb{color:#ce9178}.c,.c1,.cm,.cp{color:#6a9955}.m,.mi,.mh,.mf{color:#b5cea8}.nf,.fm{color:#dcdcaa}.nc,.kt,.nb{color:#4ec9b0}.o,.p{color:#d4d4d4}.n,.na{color:#9cdcfe}@media(max-width:600px){main{padding:18px 12px 45px}h1{font-size:24px}body{font-size:15px}pre{padding:10px}}</style></head><body><main><a href="index.html">← 返回报告目录</a><aside class="notice">公开阅读版：机器相关敏感值已隐藏；原始证据附件未随本页面发布。算法常量、函数地址与历史分析结论保留。</aside><details><summary>报告目录</summary><nav><ul><li><a href="#section-0">一、如何手动 dump MaiDrmBuster.exe 的载荷</a></li><li><a href="#section-1">1. 静态结构（为什么 dump 不到模块）</a></li><li><a href="#section-2">2. 定位载荷基址（每次运行都漂移）</a></li><li><a href="#section-3">3. 转储（x64dbg 手动）</a></li><li><a href="#section-4">4. 重建可分析 PE</a></li><li><a href="#section-5">5. 载荷内的关键地址（RVA 固定，跨运行有效）</a></li><li><a href="#section-6">二、生成补丁 DLL 的全过程</a></li><li><a href="#section-7">1. 特征码生成（driver，DRM 模式）</a></li><li><a href="#section-8">2. 补丁组装（ sub_14000AB60 ）</a></li><li><a href="#section-9">3. 写出与重启</a></li><li><a href="#section-10">4. mdb.mai 格式</a></li><li><a href="#section-11">三、补丁 DLL（Mai@KF.dll）的挂钩位置</a></li><li><a href="#section-12">四、绕过原理</a></li><li><a href="#section-13">1. 秘密还原（老师找到的那句 xor ecx,[esi+edx] ）</a></li><li><a href="#section-14">2. 校验劫持（核心）</a></li><li><a href="#section-15">3. 特征码的定位</a></li><li><a href="#section-16">4. T 的来源（推断）</a></li><li><a href="#section-17">五、概念解释：滚动 XOR 与 LZMA 家族解密</a></li><li><a href="#section-18">1. 滚动 XOR（rolling-key XOR）</a></li><li><a href="#section-19">2. LZMA 家族压缩（区间编码器）</a></li><li><a href="#section-20">3. 两层叠加的观测特征（为什么静态看不出来）</a></li><li><a href="#section-21">附：mdb.mai 明文表手动 dump 法（可复现）</a></li></ul></nav></details><h1>MaiDrmBuster / Mai@KF.dll 逆向分析报告</h1>
+<blockquote>
+<p>目标：<code>F:\Gal\MaiDrmBuster_V0.<span class="mh">66</span>\MaiDrmBuster.exe</code>（MD5 fbb5a5153eb885d12dfa354802ab7db5）
+分析日期：2026-09-13。所有地址均经 IDA 反编译 / x64dbg 动态验证。
+关联文件：<code>payload_fixed.exe</code>（重建载荷 IDB）、<code>mai@kf.dll</code>（消费端 IDB）、<code>mdb_table.bin</code> / <code>mdb_table_parsed.txt</code>（明文记录表）</p>
+</blockquote>
+<hr/>
+<h2 id="section-0">一、如何手动 dump MaiDrmBuster.exe 的载荷</h2>
+<h3 id="section-1">1. 静态结构（为什么 dump 不到模块）</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文件区段</td>
+<td>全标准（.text/.rdata/.data/.pdata/.rsrc/.reloc），<strong>无 VM/壳区段</strong></td>
+</tr>
+<tr>
+<td>.text 内容</td>
+<td>~60KB MSVC CRT + loader stub</td>
+</tr>
+<tr>
+<td>Overlay</td>
+<td>file offset <code><span class="mh">0x32A00</span></code> 起，~1.7MB，熵 7.998（LZMA 家族压缩的真实程序）</td>
+</tr>
+<tr>
+<td>壳 stub 链</td>
+<td><code>WinMain(<span class="mh">0x140002C40</span>)</code> → 读自身 → <code>sub_1400023E0</code> 定位 payload → <code>sub_1400016E0</code>（LZMA 解码）→ <code>sub_140002920</code> 手动映射：<code>VirtualAlloc(RWX)</code> → 拷 sections → DIR64 重定位 → <code>LoadLibraryA/GetProcAddress</code> 填 IAT → call Entry</td>
+</tr>
+</tbody>
+</table></div>
+<p>载荷是<strong>手动映射的，不在模块列表</strong>——<code>dump_module</code> 类工具全部失效。</p>
+<h3 id="section-2">2. 定位载荷基址（每次运行都漂移）</h3>
+<p>在 <code>kernel32!ReadFile</code> 断点命中时：</p>
+<pre><code>payload 基址 = [rsp] - 0xEC4C
+</code></pre>
+<p><code><span class="mh">0xEC4C</span></code> 是壳内 ReadFile 包装函数尾部的固定偏移（<code>mov eax,[rsp+<span class="mh">0x40</span>]; add rsp,<span class="mh">0x38</span>; ret</code>）。
+实测多次验证：<code>[rsp]=<span class="mh">0x345EC4C</span> → base <span class="mh">0x3450000</span></code>；<code><span class="mh">0x347EC4C</span> → <span class="mh">0x3470000</span></code>；<code><span class="mh">0x342EC4C</span> → <span class="mh">0x3420000</span></code>。</p>
+<p>（x64dbg 命令栏直接看 <code>[rsp]</code>，或从栈窗口栈顶读返回地址。）</p>
+<h3 id="section-3">3. 转储（x64dbg 手动）</h3>
+<p>载荷 SizeOfImage = <code><span class="mh">0x371000</span></code>（~3.6MB），内存布局为<strong>平面镜像：RVA = 基址偏移</strong>（节被连续映射）：</p>
+<pre><code>savedata "E:\...\payload_raw.bin", &lt;基址&gt;, 0x371000
+</code></pre>
+<p>（MCP 插件禁用 savedata 时用 memory_read 按 0x80000 分块自拼。）</p>
+<h3 id="section-4">4. 重建可分析 PE</h3>
+<ul>
+<li>节表被故意写花：两个随机节名（<code>bywdiysr</code>/<code>nlxfdfhn</code>，RWX），一个表项 VA=0x83827F4A（垃圾）</li>
+<li>修复方法：RVA=文件偏移重写节表、垃圾节清零、ImageBase 置 0x140000000 → <code>payload_fixed.exe</code>（已在 IDA 中建 IDB）</li>
+</ul>
+<h3 id="section-5">5. 载荷内的关键地址（RVA 固定，跨运行有效）</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>RVA</th>
+<th>功能</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x2C40</td>
+<td>WinMain</td>
+</tr>
+<tr>
+<td>0x62A0</td>
+<td><strong>driver</strong>（特征码生成总控）</td>
+</tr>
+<tr>
+<td>0x60C0</td>
+<td>PRNG（CRC32 时间种子）</td>
+</tr>
+<tr>
+<td>0x5ED0</td>
+<td>mdb.mai 记录解析器（解压+查找）</td>
+</tr>
+<tr>
+<td>0x5F95</td>
+<td>解压器返回点（dump mdb 明文表的断点位，见附录）</td>
+</tr>
+<tr>
+<td>0xAB60</td>
+<td><strong>补丁组装器</strong>（M0~M16/M_S0/M_S1 替换）</td>
+</tr>
+<tr>
+<td>0xB922 / 0xB84D</td>
+<td>WriteFile 写 DLL / 写 game.exe 的调用点</td>
+</tr>
+<tr>
+<td>0xEC4C</td>
+<td>ReadFile 包装尾部（基址锚点）</td>
+</tr>
+<tr>
+<td>0xEC9C</td>
+<td>WriteFile 上层调用者</td>
+</tr>
+</tbody>
+</table></div>
+<hr/>
+<h2 id="section-6">二、生成补丁 DLL 的全过程</h2>
+<p>总控 <code>driver sub_1400062A0</code>，每次生成读取顺序：<strong>模板 Mai@KF.dll（0xAFC00 整读）→ 目标 game.exe（一次读完）→ mdb.mai（解密+解压，取 T）→ 328 字节配置块</strong>。</p>
+<h3 id="section-7">1. 特征码生成（driver，DRM 模式）</h3>
+<pre><code>T    = mdb.mai 记录[+0x60]           // 滚动 XOR 解密 → LZMA 解压 → 0x70 记录表
+rnd1/2/3 = PRNG()                    // sub_1400060C0：crc32(4B of 7)+tick → 再 CRC32 取反
+sig[0] = T    ^ rnd1                 // 唯一带秘密的槽
+sig[1] =      rnd2
+sig[2] =      rnd3
+sig[3] = rnd1 ^ rnd2 ^ rnd3          // 自校验
+</code></pre>
+<p>非 DRM 模式：<code>sig[<span class="mh">0</span>] = rnd1</code>（不掩 T）。所以<strong>每次生成的 16 字节都不同</strong>——随机信封，防静态提取/补丁复用；消费端 4-DWORD 全 XOR 时随机数成对抵消，还原出恒定的 T。</p>
+<h3 id="section-8">2. 补丁组装（<code>sub_14000AB60</code>）</h3>
+<p>对目标 exe 的导入表：</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>目标 exe 侧</th>
+<th>DLL 模板侧</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DLL 名匹配 DRM DLL（<code>aProtectDll</code>，大小写不敏感）</td>
+<td>导入表 DLL 名改写为 <strong><code>Mai@KF.dll</code></strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>每个导入函数</td>
+<td>函数名改写为 <strong><code>M0</code>~<code>M16</code></strong></td>
+<td>标记槽 M0..M16 写入 <strong><code>MaiHook:&lt;原DRM DLL&gt;\<span class="mh">0</span>&lt;原函数名&gt;</code></strong></td>
+</tr>
+<tr>
+<td>M_S0 槽</td>
+<td>—</td>
+<td>← <strong>328 字节配置块</strong>（第 3 次 ReadFile 的去向）</td>
+</tr>
+<tr>
+<td>M_S1 槽（文件偏移 <strong>0x95D0</strong>）</td>
+<td>—</td>
+<td>← <strong>16 字节特征码</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>其余改动（各游戏相同）：<code><span class="mh">0x19A0</span></code> = MaiHook 描述符区；<code><span class="mh">0x5EA0</span></code> = UTF-16 "MaiPatch" + 大段代码清零；<code><span class="mh">0x5FC7</span></code> = 2 字节 hook 模式旗标。</p>
+<h3 id="section-9">3. 写出与重启</h3>
+<ul>
+<li><code>WriteFile</code> 写回 game.exe（导入表已改，~7.1MB）→ <code>WriteFile</code> 写出 Mai@KF.dll（719872B）→ <strong>进程自动重启进入下一阶段</strong>（两段式流程）。</li>
+</ul>
+<h3 id="section-10">4. mdb.mai 格式</h3>
+<pre><code>文件(6979B) = 滚动 XOR( LZMA 家族压缩( 记录表 ) )
+  滚动 XOR：init 0xDEB63CCF，k = ROL32(k,8) - 0x56E07DF1，逐字节取 k 低 8 位
+  记录表：351 条 × 0x70 = 39312B
+    [0x00..0x5F] name（"厂商/作品" slug，由 sub_140004560 从游戏路径派生查找键）
+    [0x60..0x63] T（票据值 DWORD）
+    [0x64..0x6F] 填充
+</code></pre>
+<p>示例记录：<code>akabeesoft3/boseikanojo → T=8F7BD02F</code>；<code>glovety/aikome → T=0E9C95AE</code>。
+交叉验证：xindaoxi 补丁 DLL 的 sig 解掩码 T 精确命中表项（代数闭环）；costsuma1 无匹配 = 非 DRM 模式，符合设计。</p>
+<hr/>
+<h2 id="section-11">三、补丁 DLL（Mai@KF.dll）的挂钩位置</h2>
+<p>mai@kf.dll IDB，base 0x10000000。DLL 加载后按 M_S0/MaiHook 描述符安装 API 钩子，然后等待触发：</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>钩子点</th>
+<th>函数（RVA）</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LoadStringA</code></td>
+<td>MyLoadStringA @ <strong>0x100112E0</strong></td>
+<td><strong>模块指纹触发器</strong>：扫调用模块前 384 个 DWORD 找 <code>"ini3"</code>(0x32336E69) + 导出 <code>EP_RegLoadAnCheckKey</code>（Base64 <code>"RVBfUmVnTG9hZEFuZENoZWNrS2V5"</code> 动态解码，防字符串查杀）→ 命中且未补丁过（g_PatchedModuleBases 去重）→ 装 3 个补丁器</td>
+</tr>
+<tr>
+<td>PlayDRM 验证器入口</td>
+<td>sub_100103C0 @ <strong>0x100103C0</strong></td>
+<td>在 PlayDRM 模块内扫特征 prologue <strong><code><span class="mh">53</span> <span class="mh">56</span> <span class="mh">57</span> <span class="mh">55</span> <span class="mh">81</span> C4 <span class="mh">00</span> FF FF FF</code></strong>（push ebx/esi/edi/ebp; sub esp,0xFFFF00）→ VirtualAlloc RWX 写 15B 跳板：<code>pushad/push eax/ecx/edx; call sub_1000EFA0; popad; jmp [trampoline]</code>（trampoline 由 sub_1000E150 重定位原指令构建）</td>
+</tr>
+<tr>
+<td><code>RegOpenKeyExA</code></td>
+<td>MyRegOpenKeyExA @ <strong>0x10011540</strong></td>
+<td>拦截 PlayDRM 的注册表访问（路径含 "PlayDRM"），section/key 作记录名 → 首次触发 T 还原</td>
+</tr>
+<tr>
+<td><code>GetPrivateProfileStringW</code></td>
+<td>MyGetPrivateProfileStringW @ <strong>0x10011800</strong></td>
+<td>同上，ini 侧</td>
+</tr>
+<tr>
+<td><code>ntdll!NtContinue</code> / <code>KiUserExceptionDispatcher</code></td>
+<td>描述符数据区</td>
+<td>异常分发路径挂钩（PlayDRM 的 SEH/异常校验侧）</td>
+</tr>
+<tr>
+<td>另两个补丁器</td>
+<td>sub_1000FF50 / sub_10010530</td>
+<td>EP_RegLoadAnCheckKey 路径 / 异常流钩子安装（未展开）</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="section-12">四、绕过原理</h2>
+<h3 id="section-13">1. 秘密还原（老师找到的那句 <code>xor ecx,[esi+edx]</code>）</h3>
+<p><code>sub_1000D4E0</code> @ 0x1000D4E0（由 MyRegOpenKeyExA/MyGetPrivateProfileStringW 首次触发）：</p>
+<pre><code><span class="n">v2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">M_S1</span><span class="w"> </span><span class="n">槽</span><span class="err">（</span><span class="mi">16</span><span class="w"> </span><span class="n">字节特征码</span><span class="err">，</span><span class="n">RVA</span><span class="w"> </span><span class="mh">0xA1D0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">文件偏移</span><span class="w"> </span><span class="mh">0x95D0</span><span class="err">）</span><span class="p">;</span>
+<span class="n">record_T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">^</span><span class="n">v2</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">^</span><span class="n">v2</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">^</span><span class="n">v2</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span><span class="w">   </span><span class="c1">// 随机掩码成对抵消 → 还原 mdb 票据明文 T</span>
+<span class="n">dword_100AEEFC</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">record_T</span><span class="p">;</span><span class="w">            </span><span class="c1">// 缓存，仅一次</span>
+</code></pre>
+<p>非 DRM 游戏：解压 DLL 内嵌 5MB 数据库（sub_100465D0）按名字查 0x70 记录。</p>
+<h3 id="section-14">2. 校验劫持（核心）</h3>
+<p>inline hook 回调 <code>sub_1000EFA0</code> @ 0x1000EFA0，被钩的 PlayDRM 验证器每次执行（<code>eax==<span class="mh">0x20</span></code>）：</p>
+<pre><code><span class="n">MD5Digest</span><span class="p">(</span><span class="o">&amp;</span><span class="n">dword_100AEEFC</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">digest</span><span class="p">);</span><span class="w">  </span><span class="c1">// MD5(还原出的 T)</span>
+<span class="n">memcpy</span><span class="p">(</span><span class="n">edx</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mh">0x10</span><span class="p">,</span><span class="w"> </span><span class="n">digest</span><span class="p">,</span><span class="w"> </span><span class="mh">0x10</span><span class="p">);</span><span class="w">       </span><span class="c1">// 覆写 DRM 校验结构的「期望哈希」槽</span>
+</code></pre>
+<p>PlayDRM 随后自算哈希与 <code>edx+<span class="mh">0x10</span></code> 比较 —— <strong>分子分母都是 Mai@KF 喂的值，恒等通过</strong>。
+缓存值不存在  → ExitProcess。</p>
+<h3 id="section-15">3. 特征码的定位</h3>
+<p>特征码 16 字节只是 <strong>T 的随机掩码运输载体</strong>：生成器掩入（<code>T^rnd1, rnd2, rnd3, rnd1^rnd2^rnd3</code>），消费端 XOR 还原，再 MD5 注入。每次生成值都不同（防 DRM 厂商按固定字节扫描封杀、防补丁复用），但解出的 T 对同一游戏恒定 —— 真正参与校验的是 <code>MD5(T)</code>。</p>
+<h3 id="section-16">4. T 的来源（推断）</h3>
+<p>T 是作者对每个游戏的 PlayDRM/Enigma（<code>EP_</code> 前缀 = Enigma Protector 注册 SDK）离线提取的<strong>真实许可秘密值</strong>：因为校验链中存在钩子覆盖不到的环节（异常流校验等），喂进去的必须是 DRM 真正期望的值。mdb.mai 即作者维护的「游戏→票据值」破解数据库（351 条，含 _chs/_win10/_dlc 后缀变体，持续更新）。</p>
+<hr/>
+<h2 id="section-17">五、概念解释：滚动 XOR 与 LZMA 家族解密</h2>
+<p>mdb.mai 的解密链是「<strong>先剥 XOR 混淆 → 再 LZMA 解压 → 得明文记录表</strong>」，两层的原理与直觉如下。</p>
+<h3 id="section-18">1. 滚动 XOR（rolling-key XOR）</h3>
+<p><strong>XOR 的自反性</strong>是一切的基础：<code>a ^ k ^ k = a</code> —— 加密和解密是<strong>同一个操作</strong>，拿同样的密钥流再异或一遍就还原。</p>
+<p><strong>固定密钥的弱点</strong>：若整份文件都用同一个字节 k 异或，明文里的规律会原样透出来（比如大片 <code><span class="mh">0x00</span></code> 会直接映出密钥 k 本身）——静态看一眼密文就能猜出密钥。</p>
+<p><strong>滚动密钥</strong>就是为堵这个洞：密钥不再是常数，而是一个不断变化的 32 位状态 <code>k</code>，每处理一个字节就按规则演化一步。mdb.mai 的具体规则：</p>
+<pre><code><span class="c1">// 逐字节处理</span>
+<span class="n">ciphertext</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">plaintext</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="p">(</span><span class="n">uint8</span><span class="p">)</span><span class="n">k</span><span class="p">;</span><span class="w">      </span><span class="c1">// 只取 k 的低 8 位当当前密钥</span>
+<span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ROL32</span><span class="p">(</span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mh">0x56E07DF1</span><span class="p">;</span><span class="w">                 </span><span class="c1">// 然后演化状态</span>
+<span class="c1">// 初始 k = 0xDEB63CCF</span>
+</code></pre>
+<ul>
+<li><code>ROL32(k, <span class="mh">8</span>)</code>：循环左移 8 位 = 把最高字节转到最低字节 —— 相当于让 4 个字节<strong>轮流上岗</strong>当当前密钥，形成 4 字节的基础周期；</li>
+<li>每步再 <code>- <span class="mh">0x56E07DF1</span></code> 打破周期：让密钥流在 2³² 步内不重复，肉眼/统计上更像随机噪声。</li>
+</ul>
+<p><strong>形象类比</strong>：固定 XOR 是「一把钥匙锁所有门」；滚动 XOR 是「一串按规律旋转变化的钥匙盘」。但钥匙盘的起点（<code><span class="mh">0xDEB63CCF</span></code>）和旋转规则（常量）都硬编码在程序里 —— 逆出这两个常量，就能<strong>正向复演出整串钥匙流</strong>，再 XOR 一遍即解密。所以它只是混淆（obfuscation），不是加密：无密钥协商、无私钥，破解成本 = 读两行反汇编。</p>
+<p>（实证：Python 复现该算法解出中间层；中途踩过的坑：<code>- <span class="mh">0x56E07DF1</span> &amp; <span class="mh">0xFFFFFFFF</span></code> 运算符优先级 + 负数未先掩 32 位会污染 ROL，需写 <code>((k &lt;&lt; <span class="mh">8</span> | k &gt;&gt; <span class="mh">24</span>) - <span class="mh">0x56E07DF1</span>) &amp; <span class="mh">0xFFFFFFFF</span></code>。）</p>
+<h3 id="section-19">2. LZMA 家族压缩（区间编码器）</h3>
+<p><strong>为什么当初看到熵 7.998 就判断是压缩流</strong>：压缩的本质是去除冗余，理想压缩的输出每字节携带 ~8 bit 信息量 → 香农熵逼近上限 8。加密数据同样高熵，但 LZMA 输出会留下可辨识的结构指纹。</p>
+<p><strong>区间编码（range coder）直觉</strong>：LZMA 不是逐字节替换，而是把整条消息看作一个精确的算术概率区间，按「符号出现概率越高、区间切分越细长」逐位编码，最后输出一串几乎均匀的比特流 —— 这就是 Overlay 开头 <code><span class="mh">05</span> <span class="mh">39</span> d0 <span class="mh">84</span> <span class="mh">21</span> <span class="mh">08</span> <span class="mh">42</span> <span class="mh">10</span>...</code> 那种<strong>周期性 <code><span class="mh">00001</span></code> 位模式</strong>的来源。</p>
+<p><strong>解码器核心结构</strong>（对应壳 stub <code>sub_1400016E0</code> / mdb 解压器 <code>sub_140010C00</code> 反编译）：</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>特征</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>512 节点字面量树</td>
+<td>每个字面量字节按 8 个二叉分支逐位走树定位（概率高的位走短路径）</td>
+</tr>
+<tr>
+<td><code>sym &lt; <span class="mh">256</span></code></td>
+<td>输出一个字面量字节</td>
+</tr>
+<tr>
+<td><code>sym == <span class="mh">256</span></code></td>
+<td>LZMA 流结束标志（EOPM, End Of Probabilistic Marker）</td>
+</tr>
+<tr>
+<td><code>sym &gt; <span class="mh">256</span></code></td>
+<td>匹配长度：Elias-gamma 型续位循环读长度</td>
+</tr>
+<tr>
+<td><code>*ii = ii[v49 - dist]</code></td>
+<td>距离回溯拷贝 —— 滑动窗口内把之前出现过的内容复制过来（去重就是靠这个）</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>形象类比</strong>：像一本按词频编页码的书 —— 常见词给超短页码、生僻词给长页码；解码器照着<strong>同一本概率字典</strong>逐位走树，把页码逐个翻译回词。压缩器和解压器必须共享完全相同的概率模型，这也是为什么这个解码器是自包含 0x854 字节的位运算大函数（当初差点被当成 VM）。</p>
+<h3 id="section-20">3. 两层叠加的观测特征（为什么静态看不出来）</h3>
+<p>mdb.mai 的封装顺序是 <strong>XOR(压缩(明文))</strong>：</p>
+<ul>
+<li>压缩层先把明文记录表变成熵 ~8 的高熵流；</li>
+<li>外层滚动 XOR <strong>不改变熵</strong>（异或只是置换字节值分布），所以整个文件从头到尾熵都 ≈ 8，静态分析分不清哪层是哪层；</li>
+<li>解密必须<strong>按相反顺序</strong>：先滚动 XOR（用代码里逆出的常量复演密钥流）剥出压缩流 → 再 LZMA 解压 → 得到 351 条 × 0x70 的明文记录表。</li>
+</ul>
+<p>壳的 Overlay 同理（<code>XOR? → LZMA → 手动映射的 PE</code>），这也是「无 VM 区段却处处像 VM」观感的最终解释：满熵数据 + 满屏位运算的自包含解码器，是压缩器而非虚拟机。</p>
+<hr/>
+<h2 id="section-21">附：mdb.mai 明文表手动 dump 法（可复现）</h2>
+<ol>
+<li><code>kernel32!ReadFile</code> 断点命中 → 算基址 <code>base = [rsp] - <span class="mh">0xEC4C</span></code></li>
+<li><code>bp base+<span class="mh">0x5F95</span></code>（<code>sub_140005ED0</code> 内 <code>call sub_140010C00</code> 的返回点，5MB 缓冲 <code>rbp</code> 释放前）</li>
+<li>放行跑完所有 ReadFile 命中，断下后：
+<ul>
+<li><code>rbp</code> = 明文记录表；<code>[rsp+<span class="mh">0xA0</span>]</code>（DWORD）= 表大小（本次 0x9990 = 351 条）</li>
+</ul>
+</li>
+<li><code>savedata "mdb_table.bin", rbp, [rsp+<span class="mh">0xa0</span>]</code></li>
+</ol>
+</main></body></html>

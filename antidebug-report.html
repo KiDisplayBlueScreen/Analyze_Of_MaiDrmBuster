@@ -1,0 +1,145 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>game1.exe 调试保护错误排查结果</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth}body{overflow-wrap:anywhere;margin:0;background:#1e1e1e;color:#d4d4d4;font:16px/1.8 system-ui,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:1100px;padding:28px 26px 70px;margin:auto;min-width:0}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;border-bottom:1px solid #444;padding-bottom:8px}h3{margin-top:28px}a{color:#9cdcfe;overflow-wrap:anywhere}code{font:14px/1.65 Consolas,monospace;color:#9cdcfe;background:#282828;padding:2px 5px;border-radius:3px;overflow-wrap:anywhere}pre{overflow:auto;background:#181818;border:1px solid #3a3a3a;padding:16px;border-radius:6px}pre code{padding:0;background:none;color:#d4d4d4;white-space:pre;overflow-wrap:normal}.scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;min-width:500px;width:100%;font-size:14px}th,td{border:1px solid #444;padding:10px;text-align:left;vertical-align:top}th{background:#2d2d30}blockquote,.notice{margin:18px 0;border-left:4px solid #4ec9b0;padding:10px 16px;background:#24332e}details{padding:12px 16px;border:1px solid #444;border-radius:6px}summary{cursor:pointer}nav ul{padding-left:20px}.k,.kd,.kn{color:#569cd6}.s,.s1,.s2,.sa,.sb{color:#ce9178}.c,.c1,.cm,.cp{color:#6a9955}.m,.mi,.mh,.mf{color:#b5cea8}.nf,.fm{color:#dcdcaa}.nc,.kt,.nb{color:#4ec9b0}.o,.p{color:#d4d4d4}.n,.na{color:#9cdcfe}@media(max-width:600px){main{padding:18px 12px 45px}h1{font-size:24px}body{font-size:15px}pre{padding:10px}}</style></head><body><main><a href="index.html">← 返回报告目录</a><aside class="notice">公开阅读版：机器相关敏感值已隐藏；原始证据附件未随本页面发布。算法常量、函数地址与历史分析结论保留。</aside><details><summary>报告目录</summary><nav><ul><li><a href="#section-0">结论</a></li><li><a href="#section-1">范围与样本</a></li><li><a href="#section-2">证据与发现</a></li><li><a href="#section-3">可复现操作（P-01，solve）</a></li><li><a href="#section-4">排查中排除的干扰</a></li><li><a href="#section-5">时间线（2026-11-19，本机时间）</a></li><li><a href="#section-6">指标与验证边界</a></li></ul></nav></details><h1>game1.exe 调试保护错误排查结果</h1>
+<h2 id="section-0">结论</h2>
+<p>关闭 ScyllaHide 活跃配置中的 <code>PreventThreadCreation</code> 后，已连续两次从 x32dbg 启动游戏并进入正常游戏窗口，进程响应正常，没有出现 Internal Protection Error。原始 EXE 未修改，最终调试会话保持运行，断点清单为空。</p>
+<p>有效变更仅为 <code>VMProtect x86/x64</code> 配置下 <code>PreventThreadCreation=<span class="mh">1</span></code> → <code>PreventThreadCreation=<span class="mh">0</span></code>，随后停止目标、卸载并重新加载 ScyllaHide 插件，再重新启动游戏。当前配置名称沿用原值；该名称不代表游戏使用 VMProtect，实际观察到 Enigma 保护运行时与其错误窗口。</p>
+<h2 id="section-1">范围与样本</h2>
+<p>授权和范围：<span>game1-antidebug-scope.md</span>。目标为当前目录 <code>game1.exe</code>，x86 PE，磁盘大小 7113168 字节。本次加载基址 <code>00D90000</code>，壳入口 <code>01BD1634</code>（RVA <code>E41634</code>）。工具为当前 x32dbg、x32dbg MCP 和已安装 ScyllaHide。</p>
+<h2 id="section-2">证据与发现</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>证据</th>
+<th>来源 / 复现</th>
+<th>结果</th>
+<th>hash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E-01</td>
+<td>x32dbg MCP module_get_main / context_get_basic</td>
+<td>目标 game1.exe，停在壳入口；初始断点为空</td>
+<td>n/a，动态状态</td>
+</tr>
+<tr>
+<td>E-02</td>
+<td>module_get_imports；<span>初始记录</span></td>
+<td>17 项稀疏导入，包括动态解析、文件、注册表、GUI、COM 等；未见静态加密或注入 API</td>
+<td>n/a，动态视图</td>
+</tr>
+<tr>
+<td>E-03</td>
+<td>在 NtSetInformationThread 设硬件执行断点，读取 <code>[esp+<span class="mh">8</span>]</code></td>
+<td>壳调用信息类 <code>11h</code>，即 ThreadHideFromDebugger；单独跳过该调用仍出现保护错误</td>
+<td>n/a，动态状态</td>
+</tr>
+<tr>
+<td>E-04</td>
+<td>user32.MessageBoxA 硬件断点和栈回溯</td>
+<td>消息为 <code>Internal Protection Error, please contact to author!</code>；字符串 VA <code>01370CA4</code>，错误路径经 <code>0199CD62 → 01370EB8</code> 进入虚拟化代码</td>
+<td>n/a，动态状态</td>
+</tr>
+<tr>
+<td>E-05</td>
+<td>原配置备份 scylla_hide.before-game1.ini</td>
+<td>活跃配置 VMProtect x86/x64，PreventThreadCreation=1</td>
+<td>n/a，本地配置备份</td>
+</tr>
+<tr>
+<td>E-06</td>
+<td>将该选项改为 0，重载插件，启动游戏</td>
+<td>PID 47904：正常游戏标题，Responding=true，运行约半分钟后仍正常</td>
+<td>n/a，动态状态</td>
+</tr>
+<tr>
+<td>E-07</td>
+<td>同一配置再执行 debug_restart，从入口继续运行</td>
+<td>PID 34104：正常游戏标题，Responding=true；后续再次读取仍正常，断点为空</td>
+<td>n/a，动态状态</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>发现</th>
+<th>严重性</th>
+<th>证据</th>
+<th>置信度</th>
+<th>位置</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F-01：禁用线程创建拦截的配置可避免本次启动保护错误</td>
+<td>n/a_re</td>
+<td>E-05～E-07</td>
+<td>高，连续两次启动验证</td>
+<td>ScyllaHide 活跃配置 PreventThreadCreation</td>
+<td>已验证</td>
+</tr>
+<tr>
+<td>F-02：单独处理线程隐藏不足以解决本次错误</td>
+<td>n/a_re</td>
+<td>E-03～E-04</td>
+<td>高</td>
+<td>壳初始化</td>
+<td>已验证</td>
+</tr>
+<tr>
+<td>F-03：具体哪一次线程创建受拦截、以及哪个内部条件转入错误路径，尚未逐指令证明</td>
+<td>n/a_re</td>
+<td>E-04～E-07</td>
+<td>待分析</td>
+<td>Enigma 虚拟化初始化</td>
+<td>未深入</td>
+</tr>
+</tbody>
+</table></div>
+<p>PEB32 和 PEB64 的 BeingDebugged、NtGlobalFlag 抽样均已为零。TitanHide 日志提示无法打开驱动句柄，最终成功方案没有依赖 TitanHide 驱动。</p>
+<h2 id="section-3">可复现操作（P-01，solve）</h2>
+<ol>
+<li>停止当前游戏调试会话。</li>
+<li>在 ScyllaHide 当前配置中关闭 <code>PreventThreadCreation</code>。本机活跃配置名称为 <code>VMProtect x86/x64</code>，配置位于 <code>E:\x64dbg_2026-<span class="mh">05</span>-27_12-<span class="mh">11</span>\release\x32\plugins\scylla_hide.ini</code>。</li>
+<li>让插件重新读取配置。本次在停止调试后执行以下 x32dbg 命令：</li>
+</ol>
+<pre><code>plugunload ScyllaHideX64DBGPlugin
+plugload ScyllaHideX64DBGPlugin
+</code></pre>
+<ol start="4">
+<li>重新打开原始 game1.exe，在壳入口继续运行。成功标准：显示正常游戏窗口、持续响应，不出现保护错误。</li>
+</ol>
+<p>初始配置已备份到 <code>scylla_hide.before-game1.ini</code>。该选项属于共享的当前配置，会影响使用同一配置的其他调试目标；可按需改回并重载插件。</p>
+<h2 id="section-4">排查中排除的干扰</h2>
+<p>在会被壳改写的 NtQueryInformationProcess 入口设置软件断点，曾导致恢复旧操作码时破坏壳的新跳转。其表象为 <code>B8</code> 后跟本应属于 <code>E9</code> 跳转的位移，触发 WOW64 异常。这是本次分析引入的断点干扰，已通过清除断点和重新启动消除。</p>
+<p>关闭所有断点、仅跳过 ThreadHideFromDebugger 仍会报错。正常启动后再附加的尝试超时，不能作为有效方案。临时测试进程已请求结束；最终有效会话是 PID 34104。</p>
+<h2 id="section-5">时间线（2026-11-19，本机时间）</h2>
+<ul>
+<li>初始：从壳入口观察解密存根和反调试 API。</li>
+<li>中段：复现错误弹窗，区分软件断点干扰与原始保护错误；用户确认直接运行正常。</li>
+<li>23:24：正常启动后附加测试超时，未采用。</li>
+<li>后段：备份配置，只关闭 PreventThreadCreation，重载插件。</li>
+<li>最终：PID 47904、34104 两次调试启动成功，保留后一次运行会话。</li>
+</ul>
+<h2 id="section-6">指标与验证边界</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>值</th>
+<th>上下文</th>
+<th>置信度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>n/a</td>
+<td>无恶意指标结论</td>
+<td>本任务是本地游戏调试兼容性排查</td>
+<td>n/a</td>
+</tr>
+</tbody>
+</table></div>
+<p>已验证启动和持续响应；未验证完整游戏流程、所有未来反调试检查或脱壳重建。结果不依赖修改游戏 EXE、删除报错弹窗调用或安装内核驱动。</p>
+</main></body></html>

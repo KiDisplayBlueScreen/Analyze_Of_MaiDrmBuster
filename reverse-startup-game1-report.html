@@ -1,0 +1,316 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>startup.exe 与 game1.exe 的来源关系、复现过程与原理</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth}body{overflow-wrap:anywhere;margin:0;background:#1e1e1e;color:#d4d4d4;font:16px/1.8 system-ui,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:1100px;padding:28px 26px 70px;margin:auto;min-width:0}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;border-bottom:1px solid #444;padding-bottom:8px}h3{margin-top:28px}a{color:#9cdcfe;overflow-wrap:anywhere}code{font:14px/1.65 Consolas,monospace;color:#9cdcfe;background:#282828;padding:2px 5px;border-radius:3px;overflow-wrap:anywhere}pre{overflow:auto;background:#181818;border:1px solid #3a3a3a;padding:16px;border-radius:6px}pre code{padding:0;background:none;color:#d4d4d4;white-space:pre;overflow-wrap:normal}.scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;min-width:500px;width:100%;font-size:14px}th,td{border:1px solid #444;padding:10px;text-align:left;vertical-align:top}th{background:#2d2d30}blockquote,.notice{margin:18px 0;border-left:4px solid #4ec9b0;padding:10px 16px;background:#24332e}details{padding:12px 16px;border:1px solid #444;border-radius:6px}summary{cursor:pointer}nav ul{padding-left:20px}.k,.kd,.kn{color:#569cd6}.s,.s1,.s2,.sa,.sb{color:#ce9178}.c,.c1,.cm,.cp{color:#6a9955}.m,.mi,.mh,.mf{color:#b5cea8}.nf,.fm{color:#dcdcaa}.nc,.kt,.nb{color:#4ec9b0}.o,.p{color:#d4d4d4}.n,.na{color:#9cdcfe}@media(max-width:600px){main{padding:18px 12px 45px}h1{font-size:24px}body{font-size:15px}pre{padding:10px}}</style></head><body><main><a href="index.html">← 返回报告目录</a><aside class="notice">公开阅读版：机器相关敏感值已隐藏；原始证据附件未随本页面发布。算法常量、函数地址与历史分析结论保留。</aside><details><summary>报告目录</summary><nav><ul><li><a href="#section-0">结论</a></li><li><a href="#section-1">一、范围与样本</a></li><li><a href="#section-2">二、为什么不能先假定它是自解压游戏主程序</a></li><li><a href="#section-3">三、实际验证：让启动器自己读取内部配置</a></li><li><a href="#section-4">1. 建立独立目录</a></li><li><a href="#section-5">2. 连接本地 DevTools</a></li><li><a href="#section-6">3. 导出内部源码</a></li><li><a href="#section-7">4. 检查它是否提供游戏 EXE</a></li><li><a href="#section-8">四、启动链的具体代码</a></li><li><a href="#section-9">五、当前 game1.exe 真正可以如何得到</a></li><li><a href="#section-10">1. 取得原游戏主程序的副本</a></li><li><a href="#section-11">2. 对比原件与当前 game1.exe</a></li><li><a href="#section-12">3. 用可验证脚本生成一个新副本</a></li><li><a href="#section-13">4. 这两处变更的加载原理</a></li><li><a href="#section-14">六、常见方法为什么不适用于当前样本</a></li><li><a href="#section-15">七、证据链与验证边界</a></li></ul></nav></details><h1>startup.exe 与 game1.exe 的来源关系、复现过程与原理</h1>
+<h2 id="section-0">结论</h2>
+<p>本次实测未发现“startup.exe 解压或生成 game1.exe”的正常启动链。当前 startup.exe 是受 Enigma 保护的 NW.js 版 PlayDRM 授权启动器，内嵌 package.json、网页、JavaScript 与 Node 模块。其内嵌配置明确指定外部启动目标为 <code>bosei.exe</code>，PlayDRM.js 在授权条件满足后使用 <code>child_process.execFile()</code> 启动这个路径。</p>
+<p>当前目录的 <code>game1.exe</code> 可以由 <code>game1.exe.org</code> 仅修改 8 个字节精确重建；<code>game1.exe.org</code> 与 <code>bosei_Packed2.exe.org</code> 完全相同。新生成的 <code>startup-extraction-work/evidence/game1.reproduced.exe</code> 与当前 <code>game1.exe</code> 逐字节一致。本次证明了文件间的内容关系；这些文件当初由谁改名、何时保存，不在本次字节证据可确定的范围内。</p>
+<h2 id="section-1">一、范围与样本</h2>
+<p>范围和授权：<span>scope.md</span>。日期：2026-11-29。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>文件</th>
+<th style="text-align:right">大小 / B</th>
+<th>MD5</th>
+<th>观察</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>startup.exe</td>
+<td style="text-align:right">31,825,872</td>
+<td>dbc1985e3fa8e04a21b4b68667bc0780</td>
+<td>Enigma 保护的授权启动器</td>
+</tr>
+<tr>
+<td>game1.exe.org</td>
+<td style="text-align:right">7,113,168</td>
+<td>70df1040a1201f36e8bd141daea24312</td>
+<td>第二导入 DLL 为 user32.dll，符号 MessageBoxA</td>
+</tr>
+<tr>
+<td>bosei_Packed2.exe.org</td>
+<td style="text-align:right">7,113,168</td>
+<td>70df1040a1201f36e8bd141daea24312</td>
+<td>与 game1.exe.org 全文件一致</td>
+</tr>
+<tr>
+<td>game1.exe</td>
+<td style="text-align:right">7,113,168</td>
+<td>fa86266e2a1f23491809428dc1dfc77c</td>
+<td>第二导入 DLL 为 Mai@KF.dll，符号 M0</td>
+</tr>
+<tr>
+<td>当前 bosei.exe</td>
+<td style="text-align:right">3,875,840</td>
+<td>779105a709a1575ea3802883aaf9867c</td>
+<td>已有另一份重建 PE，不能直接当作上述 7 MB 原件</td>
+</tr>
+</tbody>
+</table></div>
+<p>startup.exe 的 SHA256 为 <code>7c923f43d7fc205bc217345582c5bb40fa7befc40747ac23acff40f67412efd5</code>；game1.exe 的 SHA256 为 <code>2ea266d3d3d2fd66f48c1481c5cd4161728fb60253717923a596ce96b3f11c48</code>。</p>
+<h2 id="section-2">二、为什么不能先假定它是自解压游戏主程序</h2>
+<p>startup.exe 为 x86 PE，ImageBase 为 <code><span class="mh">0x400000</span></code>，入口 RVA 为 <code><span class="mh">0x2F9FF24</span></code>。前多个节熵接近 8，导入表稀疏：kernel32 中只保留 GetModuleHandleA、GetProcAddress、ExitProcess、LoadLibraryA 等，另有 GUI、注册表、文件、网络、密码学 DLL 的少量占位导入。这支持“运行期恢复代码和导入”的判断；稀疏表不能代表其全部运行期能力。</p>
+<p>磁盘扫描没有发现 ZIP 本地文件头 <code><span class="mh">50</span> 4B <span class="mh">03</span> <span class="mh">04</span></code>、ZIP 结束记录 <code><span class="mh">50</span> 4B <span class="mh">05</span> <span class="mh">06</span></code>，Python zipfile 也不能将其打开为 ZIP。<code><span class="mh">0x1E58400</span></code> 起的 7,120 字节尾部区域与 PE Security Directory 的证书表位置、长度对应，不能将其直接叫做附加游戏压缩包。</p>
+<p>NW.js 本身支持将 ZIP 格式的应用包追加到 EXE，也支持普通目录部署；但当前样本外面还有 Enigma 保护。不能套用“改名 .zip 就能直接取出 game1.exe”的方法。<a href="https://nwjs.readthedocs.io/en/nw20/For%20Users/Package%20and%20Distribute/">NW.js 官方打包说明</a></p>
+<p>Enigma 的虚拟文件功能可以让进程访问内嵌文件，而磁盘目录中不存在相应实体。它还可以设置是否落盘、是否允许枚举、是否共享到子进程。这解释了为何普通文件浏览器与受保护进程内的文件访问会看到不同结果。<a href="https://enigmaprotector.com/en/help/manual/programoverview-virtualbox-files">Enigma 官方文件虚拟化说明</a></p>
+<h2 id="section-3">三、实际验证：让启动器自己读取内部配置</h2>
+<h3 id="section-4">1. 建立独立目录</h3>
+<p>在当前工作区创建 <code>startup-extraction-work</code>，起初只将 startup.exe 复制进去。没有复制 bosei.exe、game1.exe、data.bin、package.json 或 src 目录。这一步排除了脚本直接读到当前目录已有游戏文件的混淆。</p>
+<p>本次启动使用：</p>
+<pre><code><span class="nv">$scratchPath</span> <span class="p">=</span> <span class="nb">Join-Path</span> <span class="p">(</span><span class="nb">Get-Location</span><span class="p">)</span> <span class="s1">'startup-extraction-work'</span>
+<span class="nb">New-Item</span> <span class="n">-ItemType</span> <span class="n">Directory</span> <span class="n">-Path</span> <span class="nv">$scratchPath</span> <span class="n">-Force</span> <span class="p">|</span> <span class="nb">Out-Null</span>
+<span class="nb">Copy-Item</span> <span class="n">-LiteralPath</span> <span class="s1">'.\startup.exe'</span> <span class="n">-Destination</span> <span class="p">(</span><span class="nb">Join-Path</span> <span class="nv">$scratchPath</span> <span class="s1">'startup.exe'</span><span class="p">)</span>
+<span class="nb">Start-Process</span> <span class="n">-FilePath</span> <span class="p">(</span><span class="nb">Join-Path</span> <span class="nv">$scratchPath</span> <span class="s1">'startup.exe'</span><span class="p">)</span> <span class="p">`</span>
+  <span class="n">-WorkingDirectory</span> <span class="nv">$scratchPath</span> <span class="p">`</span>
+  <span class="n">-ArgumentList</span> <span class="s1">'--remote-debugging-port=19227'</span><span class="p">,</span>
+                <span class="s1">'--disable-background-networking'</span><span class="p">,</span>
+                <span class="s1">'--disable-component-update'</span><span class="p">,</span>
+                <span class="s1">'--disable-sync'</span><span class="p">,</span>
+                <span class="s1">'--no-first-run'</span><span class="p">,</span>
+                <span class="s1">'--proxy-server=127.0.0.1:9'</span> <span class="p">`</span>
+  <span class="n">-WindowStyle</span> <span class="n">Hidden</span>
+</code></pre>
+<p>命令行网络参数用于减少分析副本的后台网络行为，不应将其当作进程级防火墙规则。</p>
+<h3 id="section-5">2. 连接本地 DevTools</h3>
+<p>读取 <code>http://<span class="mh">127</span>.<span class="mh">0</span>.<span class="mh">0</span>.<span class="mh">1</span>:<span class="mh">19227</span>/json</code>，该样本确实返回一个标题为 PlayDRM 的页面，其地址指向独立目录的 <code>src/index.html</code>，尽管磁盘上没有这个文件。</p>
+<p>读取运行期 <code>process.versions</code>，得到：</p>
+<pre><code>node-webkit 0.8.5
+Node.js     0.10.22
+Chromium    30.0.1599.66
+V8          3.20.15.5
+</code></pre>
+<p>在该页面的 DevTools Console 中执行以下代码，读取的是受保护启动器进程内的文件视图：</p>
+<pre><code><span class="kd">var</span><span class="w"> </span><span class="nx">fs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">require</span><span class="p">(</span><span class="s1">'fs'</span><span class="p">);</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">require</span><span class="p">(</span><span class="s1">'path'</span><span class="p">);</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">dirname</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">execPath</span><span class="p">);</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span>
+<span class="w">  </span><span class="nx">fs</span><span class="p">.</span><span class="nx">readFileSync</span><span class="p">(</span><span class="nx">path</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="s1">'package.json'</span><span class="p">),</span><span class="w"> </span><span class="s1">'utf8'</span><span class="p">)</span>
+<span class="p">);</span>
+<span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">config</span><span class="p">.</span><span class="nx">main</span><span class="p">);</span>
+<span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">config</span><span class="p">.</span><span class="nx">playdrm</span><span class="p">.</span><span class="nx">execPath</span><span class="p">);</span>
+<span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">config</span><span class="p">.</span><span class="nx">playdrm</span><span class="p">.</span><span class="nx">execOnline</span><span class="p">);</span>
+</code></pre>
+<p>本次输出：</p>
+<pre><code>src/index.html
+bosei.exe
+false
+</code></pre>
+<p>内嵌 package.json 的相关内容为：</p>
+<pre><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"main"</span><span class="p">:</span><span class="w"> </span><span class="s2">"src/index.html"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PlayDRM"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5.0.0"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"playdrm"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"licenseTitle"</span><span class="p">:</span><span class="w"> </span><span class="s2">"母性カノジョ -子宮 帰還編-"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"licenseId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"akabeesoft3.boseikanojo"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"regApi"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://play.dlsite.com/api/playdrm/registration"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"execPath"</span><span class="p">:</span><span class="w"> </span><span class="s2">"bosei.exe"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"execOnline"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre>
+<p><code>execOnline=false</code> 是该配置的启动前在线检查开关，不表示整个授权系统没有注册验证。initialize() 仍会检查注册状态。</p>
+<h3 id="section-6">3. 导出内部源码</h3>
+<p>本次通过本地 DevTools 的 Runtime.evaluate 调用了 fs.readFileSync，再将返回的数据写到分析目录下。可在 Console 中对指定文件执行：</p>
+<pre><code><span class="kd">var</span><span class="w"> </span><span class="nx">fs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">require</span><span class="p">(</span><span class="s1">'fs'</span><span class="p">);</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">require</span><span class="p">(</span><span class="s1">'path'</span><span class="p">);</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">root</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">dirname</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">execPath</span><span class="p">);</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="s1">'evidence'</span><span class="p">);</span>
+<span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fs</span><span class="p">.</span><span class="nx">mkdirSync</span><span class="p">(</span><span class="nx">out</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">.</span><span class="nx">code</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'EEXIST'</span><span class="p">)</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="nx">e</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="nx">fs</span><span class="p">.</span><span class="nx">writeFileSync</span><span class="p">(</span>
+<span class="w">  </span><span class="nx">path</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">out</span><span class="p">,</span><span class="w"> </span><span class="s1">'package.json'</span><span class="p">),</span>
+<span class="w">  </span><span class="nx">fs</span><span class="p">.</span><span class="nx">readFileSync</span><span class="p">(</span><span class="nx">path</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="s1">'package.json'</span><span class="p">))</span>
+<span class="p">);</span>
+<span class="nx">fs</span><span class="p">.</span><span class="nx">writeFileSync</span><span class="p">(</span>
+<span class="w">  </span><span class="nx">path</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">out</span><span class="p">,</span><span class="w"> </span><span class="s1">'app.js'</span><span class="p">),</span>
+<span class="w">  </span><span class="nx">fs</span><span class="p">.</span><span class="nx">readFileSync</span><span class="p">(</span><span class="nx">path</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="s1">'src/js/app.js'</span><span class="p">))</span>
+<span class="p">);</span>
+<span class="nx">fs</span><span class="p">.</span><span class="nx">writeFileSync</span><span class="p">(</span>
+<span class="w">  </span><span class="nx">path</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">out</span><span class="p">,</span><span class="w"> </span><span class="s1">'PlayDRM.js'</span><span class="p">),</span>
+<span class="w">  </span><span class="nx">fs</span><span class="p">.</span><span class="nx">readFileSync</span><span class="p">(</span><span class="nx">path</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="s1">'src/js/class/PlayDRM.js'</span><span class="p">))</span>
+<span class="p">);</span>
+</code></pre>
+<p>原理是：fs 最终通过 Node/libuv 调用 Windows 文件 API，Enigma 虚拟文件层在该进程内响应内嵌文件的读取。这里利用的是文件已经可被运行时读取的状态，不需要离线猜测 Enigma 容器格式。输出文件是正常磁盘文件，可在进程结束后继续分析。</p>
+<p>实际脚本为 <span>export-evidence.js</span>，本地 CDP 驱动为 <span>cdp_eval.py</span>。后者使用本机 Python 3.12 的 websockets 包；旧版 Chromium 连接需关闭 WebSocket 压缩，本次使用 compression=None。</p>
+<p>同目录枚举 fs.readdirSync 在该样本内返回 EISDIR，故本次使用已知路径读取，不把枚举失败误认为没有内嵌文件。</p>
+<h3 id="section-7">4. 检查它是否提供游戏 EXE</h3>
+<p>在独立副本中，以下路径均读取失败，返回 ENOENT：</p>
+<pre><code>&lt;startup目录&gt;\game1.exe
+&lt;startup目录&gt;\game.exe
+&lt;startup目录&gt;\data\game1.exe
+&lt;startup目录&gt;\bosei.exe
+</code></pre>
+<p>与此同时 package.json、src/index.html、src/js/app.js、src/js/class/PlayDRM.js 均可成功读取。这区分了“虚拟文件读取机制正常”和“所查询游戏文件不存在”两种情形。</p>
+<p>这组证据和 execPath / execFile 调用共同证明：本次正常启动路径依赖外部 bosei.exe；没有观察到从 startup.exe 释放 game1.exe 的行为。此结论不等同于对其全部未执行代码与任意隐藏路径做了穷尽证明。</p>
+<h2 id="section-8">四、启动链的具体代码</h2>
+<p>导出的 app.js 先加载配置：</p>
+<pre><code><span class="kd">var</span><span class="w"> </span><span class="nx">PlayDRM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">require</span><span class="p">(</span><span class="s1">'./js/class/PlayDRM.js'</span><span class="p">);</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">Config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">require</span><span class="p">(</span><span class="s1">'../package.json'</span><span class="p">).</span><span class="nx">playdrm</span><span class="p">;</span>
+<span class="nx">playdrm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">PlayDRM</span><span class="p">(</span><span class="nx">Config</span><span class="p">);</span>
+</code></pre>
+<p>initialize() 返回后，app.js 在 <code>registrationKeyStatus === <span class="mh">1</span></code> 时进入游戏启动流程；否则展示授权界面。execGame() 先执行 execCheck，再调用 PlayDRM 实例的 execGame。</p>
+<p>PlayDRM 构造函数保存：</p>
+<pre><code><span class="k">this</span><span class="p">.</span><span class="nx">execPath</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">Config</span><span class="p">.</span><span class="nx">execPath</span><span class="p">;</span>
+</code></pre>
+<p>PlayDRM.prototype.execGame 中实际启动程序的语句为：</p>
+<pre><code><span class="nx">child_process</span><span class="p">.</span><span class="nx">execFile</span><span class="p">(</span>
+<span class="w">  </span><span class="nx">path</span><span class="p">.</span><span class="nx">resolve</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">execPath</span><span class="p">,</span><span class="w"> </span><span class="s1">'../'</span><span class="p">,</span><span class="w"> </span><span class="nx">_this</span><span class="p">.</span><span class="nx">execPath</span><span class="p">),</span>
+<span class="w">  </span><span class="nx">args</span><span class="p">,</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nx">cwd</span><span class="o">:</span><span class="w"> </span><span class="nx">cwd</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nx">callback</span>
+<span class="p">);</span>
+</code></pre>
+<p>对当前配置而言，最终路径为 <code>startup.exe 所在目录\bosei.exe</code>。这条调用接收一个路径，创建目标进程；源码中这一步没有将 startup.exe 的某一段字节解压后另存成 game1.exe。</p>
+<p>调用关系为：</p>
+<pre><code>startup.exe
+  → Enigma 初始化保护与虚拟文件层
+  → NW.js 加载内嵌 package.json
+  → src/index.html → src/js/app.js
+  → PlayDRM.initialize() 检查注册状态
+  → execCheck()
+  → child_process.execFile("同目录\\bosei.exe", ...)
+  → 外部游戏主程序运行
+</code></pre>
+<h2 id="section-9">五、当前 game1.exe 真正可以如何得到</h2>
+<h3 id="section-10">1. 取得原游戏主程序的副本</h3>
+<p>当前工作区已有两个内容完全相同的原件副本：</p>
+<pre><code>game1.exe.org
+bosei_Packed2.exe.org
+</code></pre>
+<p>二者均为 7,113,168 字节，MD5 为 <code>70df1040a1201f36e8bd141daea24312</code>。将其中之一复制为另一个文件名可以得到相同的受保护游戏映像，但仅复制或改名不会得到当前已修改的 game1.exe 哈希，也不会完成脱壳。</p>
+<h3 id="section-11">2. 对比原件与当前 game1.exe</h3>
+<p>全部差异只有以下 8 个字节：</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>文件偏移</th>
+<th>原字节 / ASCII</th>
+<th>当前字节 / ASCII</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x4A88BD..0x4A88C2</td>
+<td><code><span class="mh">75</span> <span class="mh">73</span> <span class="mh">65</span> <span class="mh">72</span> <span class="mh">33</span> <span class="mh">32</span></code> / user32</td>
+<td><code>4D <span class="mh">61</span> <span class="mh">69</span> <span class="mh">40</span> 4B <span class="mh">46</span></code> / Mai@KF</td>
+<td>DLL 导入名称从 user32.dll 改为 Mai@KF.dll</td>
+</tr>
+<tr>
+<td>0x4A8993..0x4A8994</td>
+<td><code><span class="mh">65</span> <span class="mh">73</span></code> / es</td>
+<td><code><span class="mh">30</span> <span class="mh">00</span></code> / 0 + NUL</td>
+<td>原导入名称 MessageBoxA 从第二字符起改为 0 与字符串结束符，变成 M0</td>
+</tr>
+</tbody>
+</table></div>
+<p>DLL 名称从 <code><span class="mh">0x4A88BD</span></code> 开始，两者均为 10 个可见字符，加结尾 NUL 共 11 字节。符号名称从 <code><span class="mh">0x4A8992</span></code> 开始，首字母 M 没有变化。写入 <code>M0\<span class="mh">0</span></code> 后，剩余旧字符串的尾字节仍在文件中，但加载器不再将它们作为该名称的一部分读取。</p>
+<h3 id="section-12">3. 用可验证脚本生成一个新副本</h3>
+<p>已写好并执行 <span>verify_game1_origin.py</span>。从当前数据目录运行：</p>
+<pre><code><span class="n">python</span> <span class="p">.\</span><span class="n">startup-extraction-work</span><span class="p">\</span><span class="n">verify_game1_origin</span><span class="p">.</span><span class="n">py</span>
+</code></pre>
+<p>脚本校验输入 MD5、两个原件的一致性和待修改字节，再进行两处变更，最后强制检查输出与当前 game1.exe 全文件一致。输出位置为：</p>
+<pre><code>startup-extraction-work\evidence\game1.reproduced.exe
+</code></pre>
+<p>实际结果：</p>
+<pre><code>output_equals_current_game1 = true
+different_byte_count        = 8
+MD5                        = fa86266e2a1f23491809428dc1dfc77c
+SHA256                     = 2ea266d3d3d2fd66f48c1481c5cd4161728fb60253717923a596ce96b3f11c48
+</code></pre>
+<p>这个过程是“从外部原件重建当前补丁版本”，不应称为“从 startup.exe 解压 game1.exe”。输出没有执行，也没有覆盖工作区原件。</p>
+<h3 id="section-13">4. 这两处变更的加载原理</h3>
+<p>Windows 加载 PE 时会解析导入描述符、加载其中指名的 DLL，并按名称解析导入符号。本次将一项原本的 <code>user32.dll!MessageBoxA</code> 导入改成 <code>Mai@KF.dll!M0</code>，使游戏进入入口代码前就会加载 Mai@KF.dll 及其初始化逻辑。</p>
+<p>这解释了为什么修改只涉及 8 字节，游戏的加密节、Enigma 存根、资源与其他代码均可保持原样。后续补丁对 RC4 KSA 密钥等内容的干预属于运行期逻辑，不是把 startup.exe 转换成游戏主程序的步骤。</p>
+<h2 id="section-14">六、常见方法为什么不适用于当前样本</h2>
+<ul>
+<li>将 startup.exe 改名 ZIP：本次磁盘格式检查不支持该路径，外层为 Enigma 保护。</li>
+<li>直接使用 EnigmaVBUnpacker v0.58：本地工具标注支持 Enigma Virtual Box，且内部明确拒绝 Enigma Protector。工具作者也说明两者保护不同，不能因为名字里都有 Enigma 就混用。<a href="https://lifeinhex.com/updated-enigma-virtual-box-unpacker-again/">作者说明</a></li>
+<li>在 startup.exe 内搜索 game1.exe 的 MZ 头：没找到不能单独证明没有加密内嵌文件。决定性证据来自运行期文件视图、实际配置及 execFile 代码。</li>
+<li>对启动器内存直接 dump：通常得到的是授权启动器自己的映像。要还原已解密的游戏代码，分析对象应切换到外部游戏进程，且需要另行处理 IAT、入口和重定位。</li>
+<li>复制当前 bosei.exe：当前 bosei.exe 是另一个 3,875,840 字节的已有 PE，不能代替本次 7,113,168 字节原件。</li>
+</ul>
+<h2 id="section-15">七、证据链与验证边界</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Evidence</th>
+<th>source_ref / 复现</th>
+<th>hash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E-01</td>
+<td>startup.exe PE 节、导入、签名表与压缩包签名扫描</td>
+<td>startup.exe SHA256 见上</td>
+</tr>
+<tr>
+<td>E-02</td>
+<td>独立目录运行，只复制 startup.exe；CDP inspect-vfs.js</td>
+<td>evidence/vfs-inspection.json；动态状态</td>
+</tr>
+<tr>
+<td>E-03</td>
+<td>导出的 package.json，execPath=bosei.exe</td>
+<td>SHA256 be428d18bbde3d90458e7cfc5056642d8067371e782e3adc0b1c7e1791eea960</td>
+</tr>
+<tr>
+<td>E-04</td>
+<td>导出的 app.js，注册状态判断及 execGame 调用链</td>
+<td>SHA256 6d7bb56e1823a367dd657b344fabc52a937e3c324e6e0ce77b3cb21ea9e0f90a</td>
+</tr>
+<tr>
+<td>E-05</td>
+<td>导出的 PlayDRM.js，execFile 调用</td>
+<td>SHA256 a6f79989f4691576121dfa7022b6f0d4ee2d2b52aff7e3df4331b7ffb05a056b</td>
+</tr>
+<tr>
+<td>E-06</td>
+<td>verify_game1_origin.py；evidence/game1-origin-verification.json</td>
+<td>输出 SHA256 与现有 game1.exe 相同</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>severity</th>
+<th>evidence_ids</th>
+<th>confidence</th>
+<th>location</th>
+<th>status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F-01：正常启动链通过外部 bosei.exe 执行游戏</td>
+<td>n/a_re</td>
+<td>E-02～E-05</td>
+<td>高</td>
+<td>package.json / PlayDRM.execGame</td>
+<td>已验证配置与代码</td>
+</tr>
+<tr>
+<td>F-02：当前 game1.exe 与两个原件之间仅有 8 字节导入名称差异</td>
+<td>n/a_re</td>
+<td>E-06</td>
+<td>高</td>
+<td>导入名称区</td>
+<td>全文件复现成功</td>
+</tr>
+<tr>
+<td>F-03：没有实证支持“当前 startup.exe 内直接取出同名 game1.exe”</td>
+<td>n/a_re</td>
+<td>E-01～E-05</td>
+<td>高，限于正常路径与已查询文件</td>
+<td>独立运行副本</td>
+<td>已完成针对性排查</td>
+</tr>
+</tbody>
+</table></div>
+<p>P-01（callflow）：E-02 → E-03 → E-04 → E-05，说明从启动器到外部 EXE 的正常路径。</p>
+<p>P-02（solve）：E-06 中校验原件 → 两处导入名称变更 → 全文件一致比较，重建当前 game1.exe。</p>
+</main></body></html>
