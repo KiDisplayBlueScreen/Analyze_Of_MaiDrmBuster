@@ -1,9 +1,10 @@
 # `game1_org_cra.exe` 与 `game1_org.exe` 在 `Mai@KF.dll` 作用下的执行过程差异及补丁生效原因分析报告
 
-- **分析日期**：2026-12-01
+- **分析日期**：2026-12-01（第十节于 2026-12-01 深夜追加）
 - **目标目录**：`(18禁ゲーム) 母性カノジョ -子宮 帰還編-  (PlayDRM)\BOSEI\data`
 - **分析对象**：原版 `game1_org.exe`、补丁版 `game1_org_cra.exe`、补丁模块 `Mai@KF.dll`（对照参考 `bosei.exe`、`bosei_Packed2.exe.org`）
 - **验证方式**：PE 静态结构解析 + Capstone 反汇编 + x32dbg MCP（`127.0.0.1:3000`）动态硬件断点跟踪 + 内存态无损对照验证（磁盘原始样本未作任何改写）
+- **当前目录文件对应关系**（2026-12-01 老师在 `question.txt` 中说明）：`game1_org1.exe` = 本报告中的原版 `game1_org.exe`；当前目录下的 `game1_org.exe` = 本报告中的补丁版 `game1_org_cra.exe`。阅读下文时请按此映射换算文件名。
 
 ---
 
@@ -20,6 +21,8 @@
 4. **32 字节 RC4 节解密密钥注入（Stage 1：`sub_100103C0` / `sub_1000EFA0` + `MyRegOpenKeyExA` / `sub_1000D4E0`）**：**这是补丁能够成功启动游戏的决定性密码学环节。** Enigma 仅通过 Stage 2 返回 `1` 并不足以运行游戏——因为游戏的 5 个核心 PE 节（`RVA 0x001000`、 `0x2B7000`、`0x2B8000`、`0x364000`、`0x40F000`）均使用 32 字节密钥的 RC4 加密，密钥格式为 `16B 每节盐值 || MD5(4B 票据 T)`。无合法注册表许可时，Enigma 默认以 `T = 0x00000000` 生成后 16 字节 **`f1d3ff8443297732862df21dc4e57262`**（精确等于 `MD5(00 00 00 00)`），解密结果全为乱码。`MyRegOpenKeyExA` 拦截 `HKCU\Software\PlayDRM\akabeesoft3\boseikanojo` 后调用 `sub_1000D4E0`，将 `M_S1` 槽 4 个 DWORD 异或还原出离线提取的真实游戏票据 **`T = 0x8F7BD02F`**；随后 `sub_1000EFA0` 在全部 5 次 `key_len == 0x20` 的 `RC4_KSA` 调用中，将密钥后 16 字节覆写为 **`MD5(2F D0 7B 8F) = 3afc8867f48a04063d8c6c947deb1d2c`**，5 个加密节全部精确还原为与未加壳 `bosei.exe` 一致的 Kirikiri2 代码与数据。
 5. **Enigma API 仿真/字节窃取器短路（Stage 3：`sub_10010530` → `sub_1000FE00` + `ret`）**：在 5 个游戏节解密完成、即将移交游戏本体 OEP 之前，Enigma 调用 `RVA 0x5C58D8` 准备对 Kirikiri2 导入的 293 项 API（其中 279 项置仿真标志位）实施头部字节拷贝/仿真。实测其中第 133 项（`KERNEL32!CreateProcessW`）与第 239 项（`GDI32!EnumFontFamiliesExW`）入口已被 `Mai@KF.dll` 写入 `E9 rel32` 内联钩子。Stage 3 将 `RVA 0x5C58D8` 入口直接短路为空操作后 `ret`，既防止拷贝未重定位的 `E9` 跳转导致崩溃，也保持 `Mai@KF.dll` 的运行时钩子在游戏本体中持续生效。
 
+> **补充（对应 `question.txt`）**：上述第 3 条只说明了"许可校验被短路"，没有回答"注册表真的读到数据时它怎么判断有效"。该问题已在**第十节**专项解答：许可数据不是明文票据，而是 `Key` 值里的**私有 Base32 文本记录**，需经"解码 → 前缀 CRC32 → RC4(内嵌产品密钥) → 载荷字段校验 → 取出 4 字节 `T`"整条链，`T` 才被用于派生 5 个节的 RC4 密钥；任何一步不成立 `T` 即为 `0`（`MD5(0) = f1d3ff84…`），加载器直接转入激活窗体，从不进入 5 节解密。
+
 ---
 
 ## 二、样本静态基线与二进制差异
@@ -34,6 +37,8 @@
 | `game1.exe` | 7,113,168 | `2ea266d3d3d2fd66...` | `fa86266e2a1f23491809428dc1dfc77c` | 同 `game1_org_cra.exe` |
 | `Mai@KF.dll` | 719,872 | `51442eead6b464c5...` | `b632efe859c6c4f3946c43bc85bd25ef` | 补丁 DLL（独立补丁模式 `MaiPatch`） |
 | `bosei.exe` | 3,875,840 | 未加壳 Kirikiri2 本体（EP RVA `0x2332E3`） | — | 用于对照验证解密后 `.text` 正确性 |
+
+> **文件版本漂移记录（2026-12-01 23:30 复核）**：上表 `Mai@KF.dll` 的校验值对应 `patch-analysis/current-mai-baseline.dll`（SHA256 `51442eea…`）。当前目录下的 `Mai@KF.dll` 已被换成另一份构建：SHA256 `cc9db8a85f06d5be…`、MD5 `a0e5c93b650036b6be5c1ca2347fb64d`（修改时间 21:46），而 `F:\Gal\MaiDrmBuster_V0.66\Mai@KF.dll` 原始版为 SHA256 `73c3ea0cad91f29b…`、MD5 `0f3ec897d9a4357ea0423d290a954b97`。三份互不相同，引用本报告的地址/掩码结论时必须先确认用的是哪一份。第十节的全部实验都在**原版 EXE** 上完成，不依赖该 DLL 的具体构建。
 
 ### 2.2 `game1_org.exe` vs `game1_org_cra.exe` 精确字节差异
 
@@ -269,6 +274,7 @@ Enigma 原生 `RC4_KSA` (`RVA 0x52F378`) 使用 Delphi `register` 调用约定�
 1. **避免在 Enigma `VM_B` (`RVA 0x62CA54`) 内部长期挂硬件断点**：原版实测在 `VM_B` 挂条件硬件断点累计命中 3,163 次后，会触发 Enigma 内部保护告警弹窗 `The Enigma Protector: Internal Protection Error, please contact to author!`；改在 `Mai@KF.dll` 侧回调（`mai+0xFE66`/`0xFEDF`/`0xD4E0`/`0xEFA0`/`0xFE00`）设硬件断点可稳定、零干扰地完整复现全链路。
 2. **关于本地运行 `game1_org_cra.exe`**：若需直接在当前目录脱离调试器正常启动 `game1_org_cra.exe`，仅需确保同目录存在与当前补丁版 EXE 同名加 `.org` 后缀的原版备份文件（即 `game1_org_cra.exe.org`，内容等同 `game1_org.exe`），无需修改 `Mai@KF.dll` 的 `0x111CD` 守卫字节。
 
+---
 
 ## 八、实操指南：在 x32dbg 中手工下断观察 `0x8ED66033` 与 `EP_RegLoadAndCheckKey`
 
@@ -393,3 +399,287 @@ Enigma 原生 `RC4_KSA` (`RVA 0x52F378`) 使用 Delphi `register` 调用约定�
 | 探测期捕获并写入 `0x8ED66033` | 补丁版 | `bphws mod.base("mai@kf.dll")+0xFE38, x` | `[edx] == 0x8ED66033` 写入 `[mai+0x10A27C]` |
 | 正式校验匹配 `0x8ED66033` | 补丁版（需 `.org`） | `bphws mod.base("mai@kf.dll")+0xFE66, x` | `[[ebp-0x14]] == 0x8ED66033`，`+4` 为原始续接点 |
 | 续接桩写入栈槽瞬间 | 补丁版（需 `.org`） | `bphws mod.base("mai@kf.dll")+0xFEDF, x` | `eax` = 10B 堆桩（`mov eax,1; jmp orig_cont`），在此 `bphws eax, x` 可抓 `EAX=0→1` |
+
+---
+
+## 九、深度问答：`0x8ED66033` 的本质与 32 字节 RC4 节解密密钥完整生成链
+
+### 9.1 `0x8ED66033` 是常量吗？它是用来干什么的？
+
+需要从**同一样本内**与**跨样本/跨游戏**两个维度精确区分：
+
+1. **在当前样本（`game1_org.exe` / `game1_org_cra.exe`）内部：是写死在指令里的编译期静态常量**
+   - 它直接硬编码在节 8 解码后的两处指令中：`main+0xB3C9AC`（`push 0x8ED66033; jmp VM_B`）与 `main+0xB2B1BC`（`EP_RegLoadAndCheckKey` 内部 `mov dword ptr [esp], 0x8ED66033`）。无论重启多少次、ASLR 基址如何变化，在本样本中它恒为 `0x8ED66033`。
+2. **跨不同游戏或重新用 Enigma 加壳的构建：不是全局固定常量**
+   - Enigma Protector 的 Token VM（`VM_B`，入口 `main+0x62CA54`）在每次加壳构建时，都会生成一个**每样本随机的 32 位异或掩码 `token_key`**，存放在 Loader 头结构 `loader+0x729D22`（`main+0xC0CD22`）处：
+     - `+0x00`：`token_key = 0x8ED62B36`
+     - `+0x04`：`table_rva = 0x70D22E`（`main+0xBF022E`，共 **29,373** 个 4 字节偏移表项，每项指向一条 72 字节的 VM 指令记录）
+     - `+0x08`：`serialized_rva = 0x4C1000`（另一套模板 Switch VM 数据区）
+3. **它具体用来干什么？（用途：VM 虚拟函数入口索引 / 初始 VPC）**
+   - 当原生代码想要调用某个被 Enigma Token VM 保护的函数时，会先 `push <混淆令牌>` 再 `jmp VM_B`（`main+0x62CA54`）。
+   - `VM_B` 保存完 CPU 寄存器上下文后，在 `main+0x62CAE9..0x62CAEC` 将栈上的令牌传入 VM 解释器 `main+0x628AD8`，解释器用 `token_key` 对其异或，还原出 **VM 指令表的真实起始索引（虚拟程序计数器 VPC）**：
+     $$\text{VPC} = \text{0x8ED66033} \oplus \text{0x8ED62B36} = \text{0x4B05} \ (= 19205)$$
+   - 随后解释器查表 `table[19205]`，定位到 `loader+0x661C4A`（首条 VM 指令 `op = 0x5A`），从这里开始逐条解释执行 **`EP_RegLoadAndCheckKey`（注册/许可校验逻辑）的虚拟化函数体**。
+   - **对照示例**：后文触发 5 次 RC4 节解密的循环同样通过 `VM_B` 进入，其硬编码令牌为 `0x8ED6609C`，异或解码为 `0x8ED6609C ^ 0x8ED62B36 = 0x4BAA`（第 `19370` 条，位于 `loader+0x6D9592`）。
+4. **这也解释了 `Mai@KF.dll` 为何必须做“主动探测”**
+   - 因为换一个游戏或重新加壳后，`token_key` 与 Token 表中的索引都会变化，`0x8ED66033` 也会随之改变，无法写死在 `Mai@KF.dll` 里。
+   - 但导出表中的符号名 `"EP_RegLoadAndCheckKey"` 在不同 PlayDRM 游戏中是固定的，因此 `Mai@KF.dll` 在 `sub_1000FF50` 里先按名称找到 `EP_RegLoadAndCheckKey` 并主动调用一次，让它自己把当前样本专属的令牌 `0x8ED66033` 送到 `VM_B` 钩子里并记录下来，从而做到**跨游戏通用**。
+
+---
+
+### 9.2 32 字节 RC4 节解密密钥的完整生成方式（含前 16B 盐值来源）
+
+Enigma 解密 5 个加密游戏节（`sec[0]..sec[4]`）时，传给 `RC4_KSA` (`main+0x52F378`) 的 32 字节密钥并非整体随机，也非由单一哈希算得，而是由**两个独立来源的 16 字节拼接而成**（结构上还预留了可选的第三段 16 字节机器绑定后缀，但本样本未启用）：
+
+$$\text{RC4\_Key}_{32\text{B}} = \underbrace{\text{Seed}_{16\text{B}}(\text{每节独立盐值})}_{\text{key}[0..15]} \ \Big\|\ \underbrace{\text{MD5}(\text{Ticket}_{4\text{B, LE}})}_{\text{key}[16..31]}$$
+
+下面按完整数据流拆解前后两段 16 字节的精确来历：
+
+#### 第一部分：前 16 字节盐值（如 `cf7807500c18e8a83da84e1932bd3037`）是怎么来的？
+
+**结论**：它**不是**运行时靠某种特征或算法临时算出来的，而是 **Enigma Protector 在离线加壳打包阶段，为每个受保护 PE 节各自随机生成的 16 字节独立盐值（seed）**，被打包在 PE 末尾的加密元数据块 `metadata` 中；运行时由 Enigma Loader 先靠 **PE 前 6 节原始密文的 MD5 异或**自举解开 `metadata`，再从 80 字节节描述符数组中直接读取出来。
+
+完整还原链路（已用 `game1_org.exe` 离线逐字节复算通过）：
+
+1. **定位元数据块 `metadata`**：
+   - 入口壳 Layer 3（`RVA 0xE41AE9`）将固定偏移 `RVA 0xE41C01`（文件偏移 `0x6C1401`）压栈传给 Loader。
+   - 读取其 28 字节头部：
+     - `+0x00`：`count = 6`（参与密钥派生的前 6 个 PE 节）
+     - `+0x04`：`packed_size = 0x5870`（22,640 字节密文）
+     - `+0x08`：`expected = 0xF980`（63,872 字节明文）
+     - `+0x0C..+0x1B`：密文 MD5 = `44d6e6a7134db3dc625409c9ddabde5a`（先校验密文完整性）
+2. **用前 6 个 PE 节原始字节的 MD5 异或派生 `metadata` 解密密钥**：
+   - Loader 遍历节表前 6 个非共享节（`sec[0]..sec[5]`），对每个节在磁盘上的原始加密数据分别求 MD5，再将 6 个 16 字节 MD5 逐字节 XOR：
+
+| 节索引 | RVA | 文件偏移 | 原始大小 | 该节原始密文 MD5 |
+|---:|---:|---:|---:|---|
+| `sec[0]` | `0x001000` | `0x000400` | `0x10A400` | `26e36270884b23816cae60d8bda33826` |
+| `sec[1]` | `0x2B7000` | `0x10A800` | `0x000200` | `ed5731b5d475ad07a209a1194111d414` |
+| `sec[2]` | `0x2B8000` | `0x10AA00` | `0x03C800` | `f9f406723b8dabbc8b1e3a4ac936b487` |
+| `sec[3]` | `0x364000` | `0x147200` | `0x004600` | `fc95915f0dc87169c73b9f3be4e40579` |
+| `sec[4]` | `0x40F000` | `0x14B800` | `0x005400` | `39968159e23541f839c972e6728ead8e` |
+| `sec[5]` | `0x46D000` | `0x150C00` | `0x000000` | `d41d8cd98f00b204e9800998ecf8427e` *(空串 MD5)* |
+| **全部 XOR** | — | — | — | **`235ec968074ea7af52cb1fce4f16b23c`** |
+
+   - *(对照印证：该值与第四节 4.2 在 `game1_org.exe` 动态跟踪 `step 6` 于 `RC4_KSA` 抓到的首个 16 字节密钥 `235ec968074ea7af52cb1fce4f16b23c` 逐字节一致！)*
+3. **解密解压 `metadata`，直接取出 80 字节节描述符中的 16 字节盐值**：
+   - 以 `235ec968074ea7af52cb1fce4f16b23c` 对 `metadata+28`（`0x5870`B）做 RC4 解密，再做 Enigma LZ 解压得到 `0xF980` 字节明文 `plain`（`plain[0x00..0x0F]` = `03d6c6e26ce982272b7dc7f7d6ceef7c` == `MD5(plain[0x10..])`）。
+   - `plain+0x18` 为节描述符数量 `6`，紧接着 `plain+0x1C` 起存放 **6 条连续的 80 字节（`0x50`B）节描述符数组**（运行时即拷贝至堆上，这也是我们在 5.4 节动态观察到栈上描述符指针每次步进 `+0x50` 的原因）。
+   - 每条 80 字节描述符的精确布局如下（以 `Descriptor[0]` 即 `plain+0x1C..0x6B` 为例）：
+
+| 描述符内偏移 | 长度 | `Descriptor[0]` 实测值 | 含义 |
+|---|---:|---|---|
+| `+0x00` | 1B | `0x01` | `enabled`（是否启用解密/解压） |
+| `+0x04` | 4B | `0x0000000F` | `flags`：`bit0(1)=LZ 压缩`, `bit2(4)=E8/E9/FF25 分支滤波`, `bit3(8)=RC4 加密` |
+| `+0x08` | 4B | `0x0010A25A` | `packed_size`（节内密文长度） |
+| `+0x0C` | 4B | `0x002B5C00` | `expanded_size`（解压还原后的明文长度） |
+| `+0x10` | 4B | `0x00001000` | 目标节 `RVA`（`.text`） |
+| **`+0x14..+0x23`** | **16B** | **`cf7807500c18e8a83da84e1932bd3037`** | **该节专属 16 字节盐值 `seed`（即 `plain+0x30..0x3F`）** |
+| `+0x24` | 4B | `0x60000020` | 原始节属性 `Characteristics` |
+| `+0x3C` | 4B | `0x7965C7FE` | RC4 解密后、LZ 解压前字节流的 **CRC32 校验和** |
+
+   - 同理，`Descriptor[1..4]` 在 `plain + 0x1C + i*0x50 + 0x14` 处分别直接存放着 `fb7911af...`、`67169ef0...`、`13ba6b6c...`、`ff10207e...`。
+
+#### 第二部分：后 16 字节密钥（`MD5(T)`）是如何拼接进去的？
+
+在解密循环（Token `0x8ED6609C`）中，对每一个 `flags & 8 != 0` 的加密节，Enigma 按以下固定步骤在栈上拼出最终密钥缓冲：
+
+1. **写入前 16 字节**：从当前节的 80 字节描述符 `+0x14` 复制 16 字节 `seed` 到栈缓冲 `key[0..15]`，置 `key_len = 16`。
+2. **追加注册/PlayDRM 票据摘要（后 16 字节）**：检查配置标志 `ctx[0x686]` / `ctx[0x687]`（本样本均为 `1`），对内存中的 4 字节小端票据 `T` 计算 MD5 并复制到 `key[16..31]`，令 `key_len += 16`（变为 `0x20` = 32 字节）：
+   - **正版已激活状态**：Enigma 从 `HKCU\Software\PlayDRM\akabeesoft3\boseikanojo` 验证并解出 4 字节票据 **`T = 0x8F7BD02F`**（小端字节 `2F D0 7B 8F`），算得 `MD5(2F D0 7B 8F) = 3afc8867f48a04063d8c6c947deb1d2c` 拼入 `key[16..31]`；
+   - **无授权原版状态**（或仅有 Stage 2 跳过校验、未注入票据时）：4 字节票据保持默认初值 **`T = 0x00000000`**（小端字节 `00 00 00 00`），算得 `MD5(00 00 00 00) = f1d3ff8443297732862df21dc4e57262` 拼入 `key[16..31]`；
+   - **`Mai@KF.dll` 补丁状态**：先由 `MyRegOpenKeyExA` → `sub_1000D4E0` 将 `M_S1` 槽 4 个 DWORD 异或还原出离线保存的 **`T = 0x8F7BD02F`** 缓存于 `dword [mai+0xAEEFC]`；随后当 Enigma 以 `key_len == 0x20` 调用 `RC4_KSA` 时，Stage 1 回调 `sub_1000EFA0` 在 `RC4_KSA` 真正初始化 S-box 前，将 `key[16..31]` 里的 `MD5(0)` 原地覆写为 `MD5(0x8F7BD02F)`。
+3. **可选机器绑定后缀（第 33..48 字节，本样本未启用）**：Enigma 接着检查 `ctx[0x6F0]`（机器绑定节密钥标志）；若为 `1`，还会追加 16 字节本机硬件摘要使密钥变为 48 字节。本样本实测 **`ctx[0x6F0] == 0`**，直接跳过此步，最终以 32 字节密钥完成 RC4 解密、CRC32 校验、Enigma LZ 解压及 `E8/E9/FF25` 分支逆滤波，精确还原出原始 Kirikiri2 节数据。
+
+#### 完整密钥派生全景图
+
+```mermaid
+flowchart LR
+    S["磁盘前 6 节原始密文<br/>sec[0]..sec[5]"] -->|"各节求 MD5 后逐字节 XOR"| MK["metadata 16B RC4 密钥<br/>235ec968074ea7af52cb1fce4f16b23c"]
+    MK -->|"RC4 解密 + Enigma LZ 解压<br/>RVA 0xE41C01 (0x5870B → 0xF980B)"| PL["明文配置 plain<br/>+0x1C 起为 6×80B 节描述符"]
+    PL -->|"Descriptor[i] + 0x14 (16B)"| K1["RC4 密钥前 16 字节 (seed)<br/>例 sec[0]: cf7807500c18e8a83da84e1932bd3037"]
+
+    T0["无授权默认 T = 0x00000000"] -->|"MD5(00 00 00 00)"| K2A["Enigma 默认后 16B<br/>f1d3ff8443297732862df21dc4e57262"]
+    M1["Mai@KF.dll M_S1 槽 (16B)<br/>F1E10D07^B6773903^A03208B3^68DFEC98"] -->|"4-DWORD XOR 还原<br/>T = 0x8F7BD02F"| T1["真实票据 T = 0x8F7BD02F"]
+    T1 -->|"MD5(2F D0 7B 8F)"| K2B["Stage 1 注入后 16B<br/>3afc8867f48a04063d8c6c947deb1d2c"]
+
+    K1 --> K32["最终 32 字节 RC4 密钥<br/>key[0..15] || key[16..31]"]
+    K2A -.->|"在 RC4_KSA 入口被 sub_1000EFA0 覆写"| K2B
+    K2B --> K32
+    K32 -->|"RC4 解密 → CRC32 校验 → LZ 解压 → 分支逆滤波"| OUT["5 个游戏节完全还原<br/>(与未加壳 bosei.exe 一致)"]
+```
+
+---
+
+## 十、注册表数据"读到了"之后：授权有效性的判定链
+
+> **本节回答 ：假如 `RegOpenKeyExA(HKCU, "Software\PlayDRM\akabeesoft3\boseikanojo")` 确实读到了某些数据，它如何检验授权是否有效？
+>
+> **样本对应关系**：以下`game1_org1.exe` = 本报告中的原版 `game1_org.exe`；当前目录下的 `game1_org.exe` = 本报告中的补丁版 `game1_org_cra.exe`。本节全部动态实验都在**原版** `game1_org1.exe` 上进行，加载基址 `0x008D0000`，未对磁盘样本做任何改写。
+
+### 10.1 
+
+**它不是"把读到的字节和某个常量比一比"，而是"能不能从这份数据里解出一张有效的票据 `T`"。**
+
+注册表里存的是一段 **Base32 文本形式的许可记录**（值名为 `Key`）。Enigma 先用本项目私有的 Base32 解码（RVA `0x52ECE4`）把它还原成二进制记录，再走"**前缀 CRC32 校验 → 内嵌产品密钥 RC4 解密 → 载荷字段校验（产品/硬件绑定）→ 取出 4 字节 `T`**"这条链。任何一步不成立，`T` 就保持默认值 `0`，加载器按"未授权"处理：不进入 5 个加密节的解密循环，转去弹 `EnigmaProtectorLoaderRegistrationForm`（Caption = `PlayDRM`）。
+
+`T` 本身不是"通行证"，它只是**密钥材料**：`MD5(T)` 会拼成 5 个游戏节 32 字节 RC4 密钥的后 16 字节。所以"授权有效"的最终检验点其实落在**节解密后的 CRC32** 上——`T` 错了，5 个节的明文过不了描述符 `+0x3C` 的 CRC32，壳自己就会判定数据被篡改（这也是"改 8 字节导入表但不同步提供 `.org`"时那句 `Program integrity check failed.` 的同源判据）。
+
+### 10.2 已实证：读取点、访问方式与读取的值
+
+在 `game1_org1.exe(未补丁版)` 上对 `kernelbase!RegOpenKeyExA` 下断，逐次记录 `(hKey, lpSubKey, samDesired)`，命中序列如下（序号从 0 起，序号 10 的这一次即目标键）：
+
+| 序 | 返回地址 | RVA | hKey | 子键 | samDesired |
+|---:|---|---|---|---|---|
+| 0–5 | `0x00EF26BF` / `0x00DB8B83` 等 | `0x6226BF` / `0x4E8B83` | HKCU/HKLM | `Software\Borland\Locales`、`Software\Borland\Delphi\Locales` | `0x000F0019` |
+| 6–7 | `0x75E645A3` / `0x75B5EB33` | 系统 DLL | — | `Software`、`Software\Microsoft\Rpc`（系统侧，与本判定无关） | — |
+| 8 | `0x00DDAD67` | `0x50AD67` | HKLM | `Software\Microsoft\Windows NT\CurrentVersion` | `0x00020119` |
+| 9 | `0x75E645A3` | `0x755945A3`（系统 DLL） | HKLM | `SYSTEM\CurrentControlSet\Services\NTice\`（SoftICE 反调试探测） | `0x02000000` |
+| **10** | **`0x00DDAD67`** | **`0x50AD67`** | **HKCU** | **`Software\PlayDRM\akabeesoft3\boseikanojo`** | **`0x00020019`（KEY_READ）** |
+
+- 该调用位于 Enigma 自解包出的 Delphi 运行时模块（节 8，`main + 0x4E3000`）内部，`0x50AD67` 是 `TRegistry.OpenKey` 的返回点；调用它的上层栈帧落在 `main + 0xB3C100 / 0xB3C9BC`，即**被虚拟化的许可校验函数 `EP_RegLoadAndCheckKey`（VM 令牌 `0x8ED66033`）内部**。这与第五节"Stage 2 拦截 `0x8ED66033`"完全对得上：Stage 2 之所以只要把该 VM 的返回值改成 `1` 就能跳过激活，正是因为它跳过的是这整条许可判定链。
+- 键打开后会读两个值（均先做"取长度"探测，`lpData = NULL`）：
+
+| 值名 | 观测 | 说明 |
+|---|---|---|
+| `Key` | `ret = +0x50AFFB`，`RegQueryValueExA` 返回 `EAX = 0` | Enigma 注册信息的标准槽位，存放**许可文本**（本报告推论其为 Base32 记录） |
+| `CN1rtzKacUSbChspK1mZFk`<br>`CQxzTrnSvo=C70xfWdg7ZN` | `ret = +0xB3CCB1`（VM 侧），两次运行**值名不同** | 每次运行重新派生的临时令牌名（含 `=`，base64 字符集），不是磁盘上可预置的固定槽位 |
+
+> 注：两次运行分别得到 `CN1rtzKacUSbChspK1mZFk`（22 字符）与 `CQxzTrnSvo=C70xfWdg7ZN`（22 字符），说明这个名字由运行时数据派生，**不能靠预先创建同名值来"喂"许可**。真正需要填充的是 `Key`。
+
+### 10.3 已实证：许可文本用的是**项目私有 Base32**，不是普通十六进制
+
+在节 8 转储中定位到一对编解码器，并已用 Python 完整复现：
+
+| 位置 | 作用 | 字符表 |
+|---|---|---|
+| RVA `0x52ECE4` | **解码器**（许可文本 → 二进制） | `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`（RVA `0x52EDE9`），分隔符集 `-`、空格、`\t`、`\r`、`\n` |
+| RVA `0x52F1D0` | 编码器（机器码用） | `ABCDEF1234567890`（RVA `0x52F1D0`），同样忽略 `-`/空白 |
+
+解码器的关键行为（反汇编 `0x52ECE4..0x52EDDD` 逐条确认）：
+
+1. 从字符串**末尾往前**逐字符扫描（`mov dl,[edx+ebx-1]`，`dec ebx` 循环）；
+2. 每个字符在 `0x52EDE9` 字符表里查序号（`Pos`，命中失败或 >`0x1F` 直接跳过该字符）；
+3. `shl ax, cl; or di, ax` 后 `shift += 5`，累计满 8 位就吐出一个字节（`and dl,0FFh` 后追加到结果串），再把余量右移 8 位；
+4. 扫完后若仍有残余位且非零，再补一个字节。
+
+这就是典型的 **5 bit/字符、LSB 优先、从串尾反向累积** 的 Base32。用这段逻辑对已复现的机器码做交叉验证可闭环：
+
+```text
+机器码 49A8E-EC310-FDFEA-B4527  --(ABCDEF1234567890 十六进制解码)-->  9E 0D 44 28 6F 53 54 01 9A 7C
+                                                                    └CRC16┘└──── RC4(K,P) ────┘
+```
+
+与第九节 9.2 的机器码构造 `LE16(CRC32(P)) || RC4(K16,P)` 逐字节一致。**同一份代码里，机器码用"十六进制字符表 + CRC16 前缀 + RC4 外壳"封装，许可文本用"Base32 字符表"封装**——两套文本编码、同一套密码学骨架。
+
+### 10.4 已实证：格式不对的数据，根本不进入密码学环节
+
+为了验证"读到数据 ≠ 通过校验"，向 `HKCU\Software\PlayDRM\akabeesoft3\boseikanojo` 依次写入 4 种候选载荷，并在 `CRC32 (RVA 0x52E83C)`、`RC4_KSA (RVA 0x52F378)` 上下硬件断点，记录每一次调用的入参：
+
+| 实验 | 写入位置 / 形态 | 观测结果 |
+|---|---|---|
+| A | 默认值（无名值），`REG_BINARY`，4 字节 `2F D0 7B 8F`（真实票据 `T`） | `Key` 长度探测后即放弃；**对这份数据零次 CRC32/RC4**；5 个节的 32B `RC4_KSA` **0 次**；仍然弹注册窗体 |
+| B | 默认值，`REG_BINARY`，64 字节 `AB` | 同上，零次密码学调用 |
+| C | 默认值 / `Key`，`REG_SZ`，`AAAAA-AAAAA-AAAAA-AAAAA` | 同上；仅在窗体里反复生成机器码（`CRC32(8B) + RC4_KSA(16B, ecd4fd73…)` 成对出现 6 次） |
+| D | `Key`，`REG_SZ`，123 字符合法 Base32（64 字节 `0x41` 的编码） | 同上，仍然零次针对该数据的 CRC32/RC4 |
+
+结论很硬：**只把 `T` 明文塞进注册表是无效的**。`T` 只是许可记录解出来的"内容物"，记录本身必须满足私有 Base32 文本 + 内层封装（CRC 前缀 + RC4）的格式；格式不成立时，代码在进入任何哈希/解密之前就 return，`T` 保持 `0`。
+
+> 顺带印证：窗体出现后机器码生成仍在跑（`CRC32(P=8B)` → `RC4_KSA(key=ecd4fd73…, 16B)`），说明"算机器码给用户看"与"验许可"是两条独立路径，未授权时前者照常工作。
+
+### 10.5 判定链全景（结论）
+
+```mermaid
+flowchart TD
+    A["RegOpenKeyExA(HKCU, Software\\PlayDRM\\akabeesoft3\\boseikanojo, KEY_READ)<br/>ret RVA 0x50AD67"] --> B["RegQueryValueExA(\"Key\") 取长度"]
+    B -->|"值不存在 / 长度不符"| Z["T 保持 0"]
+    B -->|"读到文本"| C["私有 Base32 解码 (RVA 0x52ECE4)<br/>忽略 - 与空白，5bit LSB，从串尾反向"]
+    C -->|"字符越界 / 长度畸形"| Z
+    C --> D["二进制记录 = [LE16(CRC32(载荷))] || RC4(构建内嵌产品密钥, 载荷)"]
+    D -->|"① 前缀 CRC32 不符"| Z
+    D --> E["② RC4 解密得到载荷"]
+    E -->|"③ 产品/版本/硬件绑定字段不符"| Z
+    E --> F["④ 取出 4 字节票据 T"]
+    F --> G{"T == 0 ?"}
+    G -->|"是"| Z2["按未授权处理：<br/>密钥后半段用 MD5(00 00 00 00) = f1d3ff84…<br/>不进入 5 节解密，弹注册窗体"]
+    G -->|"否"| H["MD5(T) = 32B RC4 密钥的后 16 字节<br/>(如 T=8F7BD02F → 3afc8867…)"]
+    H --> I["5 次 32B RC4_KSA 解密 5 个游戏节"]
+    I --> J["逐节校验描述符 +0x3C 的 CRC32"]
+    J -->|"不符"| Z3["Program integrity check failed.<br/>(或 0x90053001 哨兵)"]
+    J -->|"相符"| K["移交 Kirikiri2 OEP，正常启动"]
+```
+
+**证据强度分级**（避免把推断当实证）：
+
+| 环节 | 状态 | 依据 |
+|---|---|---|
+| 注册表路径 / `KEY_READ` / 调用点 RVA | ✅ 实证 | 本轮 `RegOpenKeyExA` 断点序列，序号 10 命中 |
+| 值名 `Key` 被读取（先取长度，`EAX=0`） | ✅ 实证 | 本轮 `RegQueryValueExA` 记录，`ret=+0x50AFFB` |
+| 每次运行变化的派生值名 | ✅ 实证 | 两轮分别得到两个不同的 22 字符名字 |
+| 私有 Base32 解码器（含字符表、反向累积） | ✅ 实证 | 反汇编 `0x52ECE4` + Python 复现往返一致 |
+| 机器码十六进制编解码 + `LE16(CRC32)\|\|RC4` 封装 | ✅ 实证 | 第十节 10.3 交叉验证；hwid 报告已完整复现 |
+| 乱写数据不触发任何 CRC32/RC4 | ✅ 实证 | 实验 A–D，四组均零调用 |
+| 记录内层 = CRC 前缀 + RC4(产品密钥) + 载荷字段 | 🟡 高置信推断 | 与同一样本内已复现的机器码封装完全同构；本轮未取得真实授权记录，无法直接观测该层 |
+| `T → MD5(T) → 32B RC4 后半段` | ✅ 实证 | 本报告 5.4 与 2026-09-13 日志交叉验证 |
+| 节解密后 CRC32 是最终判据 | ✅ 实证 | 描述符 `+0x3C` 字段 + 未授权时 `MD5(0)` 解密全乱码 |
+
+### 10.6 这条链如何解释 `Mai@KF.dll` 的全部动作
+
+把 10.5 的判定链和第三节的 7 个 Hook 对照，补丁的每一处设计都能被"它跳过了链上的哪一环"精确解释：
+
+| 判定链环节 | `Mai@KF.dll` 的对应动作 | 为什么必须这么做 |
+|---|---|---|
+| 磁盘完整性自校验（读自身） | `MyNtCreateFile` 把 `<exe>` 重定向为 `<exe>.org` | 改过 8 字节导入表，读自身必然哈希不符 |
+| `EP_RegLoadAndCheckKey` 整体 | Stage 2 拦截 VM 令牌 `0x8ED66033`，注入 `mov eax,1` | 一次性废掉"读注册表 → 解码 → 校验 → 取 `T`"整条链 |
+| `T` 的来源 | `MyRegOpenKeyExA` 只取路径当"记录名"，用 `M_S1` 4-DWORD 异或得到 `T` | 不依赖真实注册表内容，可离线、可跨机器 |
+| `MD5(T)` 拼进 32B 密钥 | Stage 1 在 `RC4_KSA` 入口覆写后 16 字节 | 只让授权返回 `1` 而不给 `T`，节解密仍是 `MD5(0)` → 必崩（5.4 已证"缺一不可"） |
+| 节 CRC32 校验 | 由正确的 `T` 自然通过（描述符 `+0x3C`） | 这是"补丁是否真的对"的唯一硬指标：5 节明文与未加壳 `bosei.exe` 逐字节一致 |
+| API 仿真/字节窃取 | Stage 3 短路 `RVA 0x5C58D8` | 保护 `CreateProcessW` / `EnumFontFamiliesExW` 的内联钩子不被 `E9` 拷贝破坏 |
+
+也就是说：**PlayDRM 的"授权有效性"并不是一个可以单点 patch 的布尔判断，而是一条"文本解码 → 完整性 → 解密 → 取票据 → 派生节密钥 → 节 CRC32"的密码学链**。`Mai@KF.dll` 的高明之处是把链的两端都替换掉（入口的 `EP_RegLoadAndCheckKey` 直接返回真、出口的 `RC4_KSA` 密钥材料直接换成真实 `T`），中间的注册表文本解码与记录校验被整体绕过——这也解释了为什么"只补 `0x111CD` 那个窗口哨兵"毫无用处：哨兵在链的末端，而链的前端根本没通过。
+
+### 10.7 复现步骤（可直接照做）
+
+1. **准备**：确认 `HKCU\Software\PlayDRM\akabeesoft3\boseikanojo` 存在（值 `Key` 可先留空），用 x32dbg 打开原版 `game1_org1.exe`，确保 ScyllaHide 已隐藏 `IsDebuggerPresent`。
+2. **观察读取点**（节 8 未解包前用**软件断点**在系统 DLL 上即可）：
+   ```text
+   bp kernelbase.RegOpenKeyExA
+   ```
+   连续 `F9`，到序号 10（第 11 次命中）即 `Software\PlayDRM\akabeesoft3\boseikanojo`，返回地址 `mod.main()+0x50AD67`。
+3. **观察值读取**：把断点换到 `kernelbase.RegQueryValueExA`，过滤 `[esp] == mod.main()+0x50AFFB`，可见值名 `Key` 与两次长度探测。
+4. **验证"格式闸门"**：分别写入 10.4 表中的 A–D 四种载荷；在 `mod.main()+0x52E83C`（CRC32）与 `mod.main()+0x52F378`（RC4_KSA）下**硬件执行断点**（务必在 `RegOpenKeyExA` 命中、节 8 解包**之后**再下，否则会被自解包覆盖）：
+   - 未授权：只有 `CRC32(8B P)` + `RC4_KSA(16B, ecd4fd73…)` 的机器码生成对；
+   - 已授权：应出现 **5 次 `RC4_KSA(key_len = 0x20)`**，且 `key[16..31] == MD5(T)`。
+5. **交叉核对**：`MD5(2F D0 7B 8F) = 3afc8867f48a04063d8c6c947deb1d2c`；未授权时同一位置恒为 `f1d3ff8443297732862df21dc4e57262 = MD5(00 00 00 00)`。
+
+
+### 10.8 能否由票据 `T` 反推出注册表里那段文本？
+
+
+
+**(1) 数学上不可逆**
+
+1. `T` 只是载荷里的一段。机器码的先例已经证明这类记录是"多字段 + 校验"结构（`P` = 掩码 + 若干 16 位分量，`T` 只相当于其中一个字段）；单凭 4 字节无法恢复其余字段，而缺了它们 CRC 必然对不上。
+2. 记录整体受前缀 CRC 约束。改任何一个字节，`LE16(CRC32(P))` 立刻失配——想把 `T` 换成别的值，必须同时重算整段。
+3. 若内层还有 RC4，则 `密文 = 明文 ⊕ 密钥流`，密钥流由**构建内嵌的产品密钥**决定，而这段密钥根本不在注册表数据里；没有它，`T` 与密文之间不存在可逆映射。
+
+**(2) 实验上：按最可能的封装"正向构造"，三种长度全被拒**
+
+按 `Key = Base32( LE16(CRC32(P)) || P )` 构造（`P` 里放真实 `T`），逐个装进注册表并在 `CRC32`/`RC4_KSA` 下断：
+
+| 候选 | `P`（hex） | 生成的 `Key` 文本 | 观测 |
+|---|---|---|---|
+| T4 | `2fd07b8f` | `ERRRJ-C848J` | 对该数据 0 次 CRC32/RC4；32B `RC4_KSA` 0 次；仍弹注册窗体 |
+| T16 | `2fd07b8f` + 12×`00` | `AAAAA-AAAAA-AAAAA-AAAAE-RRRJC-8Q2T` | 同上 |
+| T32 | `2fd07b8f` + 28×`00` | `AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-AAAAA-ERRRJ-C8WSR` | 同上 |
+
+三组的"调用指纹"与未授权基线**完全一致**：只有 6 次 `CRC32(8B P)` + `RC4_KSA(16B, ecd4fd73…)` 的机器码生成对，没有任何一次针对候选载荷的运算。说明封装假设（`CRC16 || 明文载荷`）不成立，长度也不对。
+
+**(3) 结论与代价评估**
+
+要"由 `T` 生成一条合法记录"，至少要补两个未知量：
+
+- **构建内嵌的产品密钥 `K`**（用于 RC4 那一层）；
+- **记录的真实布局与固定长度**（字段顺序、硬件绑定字段的算法），以及前缀 CRC 的覆盖范围。
+
+这两样只能从加载器的原生代码里静态挖（节 8 的 Delphi 实现 + 被虚拟化的解析逻辑），工作量相当于写一个 keygen.对补丁作者来说性价比太低。
