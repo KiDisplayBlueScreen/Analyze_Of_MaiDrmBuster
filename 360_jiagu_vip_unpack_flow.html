@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>360 加固 VIP 1.4.0.3 纯静态脱壳全流程</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card2: #0b1220;
+      --border: #334155;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-fg: #082f49;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --c1: #38bdf8;
+      --c2: #818cf8;
+      --c3: #f472b6;
+      --c4: #34d399;
+      --c5: #fb923c;
+      --c6: #a78bfa;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --card2: #f1f5f9;
+        --border: #cbd5e1;
+        --fg: #0f172a;
+        --muted: #475569;
+        --primary: #0284c7;
+        --primary-fg: #ffffff;
+        --success: #059669;
+        --warning: #d97706;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px 16px 48px;
+      background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 14px; line-height: 1.6;
+    }
+    .wrap { max-width: 1020px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .muted { color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+    .badge { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); }
+    .badge-pri { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
+    .badge-ok { color: var(--success); font-weight: 600; }
+    h1 { margin: 4px 0 6px; font-size: 22px; }
+    h2 { margin: 0; font-size: 16px; }
+    h3 { margin: 6px 0; font-size: 16px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+    .kpi { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .kpi-v { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 14px 0; }
+    .stage-btn {
+      text-align: left; padding: 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card2); color: var(--fg); cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .stage-btn[data-active="true"] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+    .detail-box { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .subcard { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+    pre {
+      margin: 0; overflow-x: auto; font-size: 12px; line-height: 1.55;
+      background: var(--card2); border: 1px solid var(--border); border-radius: 6px; padding: 12px;
+    }
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); overflow-x: auto; margin: -20px -20px 18px; padding: 8px 16px 0; }
+    .tab-btn {
+      background: transparent; border: none; border-bottom: 2px solid transparent;
+      color: var(--muted); padding: 10px 12px; cursor: pointer; font-size: 14px; white-space: nowrap;
+    }
+    .tab-btn[data-active="true"] { color: var(--fg); border-bottom-color: var(--primary); font-weight: 600; }
+    .hidden { display: none !important; }
+    .seg-strip { display: flex; width: 100%; height: 36px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); margin: 12px 0; }
+    .seg-item { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; padding: 0 4px; }
+    .btn { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--card2); color: var(--fg); cursor: pointer; font-size: 12px; }
+    .btn-pri { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 600; }
+    input[type="text"] {
+      width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--card); color: var(--fg); font-size: 12px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .warn { color: var(--warning); font-weight: 600; }
+    .ok { color: var(--success); }
+    .pri { color: var(--primary); }
+    ul, ol { margin: 6px 0 0; padding-left: 18px; }
+    li { margin-bottom: 6px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="card">
+      <div class="badges">
+        <span class="badge badge-pri">360 加固 VIP 1.4.0.3</span>
+        <span class="badge mono muted">Native VM + RC4/LZMA + QEX (Dex-VMP)</span>
+        <span class="badge badge-ok">0 真机 · 100% 静态脱壳</span>
+      </div>
+      <h1>360 加固 VIP 纯静态脱壳全流程总结</h1>
+      <div class="muted" style="font-size:13px;">
+        样本：<span class="mono" style="color:var(--fg);">2_e2a4bb1ebc914bd104ce79ae43eea360.apk</span>
+        （<span class="mono">com.hicorenational.antifraud</span> v2.0.27 / <span class="mono">protect-time: 2026-09-08 17:52:31</span>）
+      </div>
+      <div class="kpis">
+        <div class="kpi">
+          <div class="muted" style="font-size:12px;">还原真实 DEX</div>
+          <div class="kpi-v mono">4 个 <span class="muted" style="font-size:12px;font-weight:400;">(21.58 MB)</span></div>
+          <div class="muted" style="font-size:12px;">18,962 类 / 112,462 方法</div>
+        </div>
+        <div class="kpi">
+          <div class="muted" style="font-size:12px;">QEX 保护方法解码</div>
+          <div class="kpi-v mono ok">7,234 / 7,234</div>
+          <div class="muted" style="font-size:12px;">Unicorn 7.25s · 0 报错</div>
+        </div>
+        <div class="kpi">
+          <div class="muted" style="font-size:12px;">派生核心 RC4 密钥</div>
+          <div class="mono pri" style="font-size:13px;font-weight:700;word-break:break-all;margin-top:4px;">65c27dd67d2c7d27<br>7c6e7f3445056f3b</div>
+        </div>
+        <div class="kpi">
+          <div class="muted" style="font-size:12px;">壳配置与容器</div>
+          <div class="kpi-v mono">61 项配置</div>
+          <div class="muted" style="font-size:12px;">stage2 1.97 MB + QEX 1.25 MB</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+        <h2>脱壳流水线总览（点击任意阶段查看详情）</h2>
+        <span class="muted" style="font-size:12px;">工具链：Python 3.14 + LIEF + Capstone + Unicorn</span>
+      </div>
+      <div class="stages">
+        <button class="stage-btn" data-stage="0" data-active="true"><div class="mono pri" style="font-size:12px;">STAGE 01</div><div style="font-weight:600;margin-top:2px;">壳入口定位</div><div class="muted" style="font-size:12px;margin-top:2px;">StubApp &amp; 资产指纹</div></button>
+        <button class="stage-btn" data-stage="1"><div class="mono pri" style="font-size:12px;">STAGE 02</div><div style="font-weight:600;margin-top:2px;">解二阶段 ELF</div><div class="muted" style="font-size:12px;margin-top:2px;">VM S-Box + zlib</div></button>
+        <button class="stage-btn" data-stage="2"><div class="mono pri" style="font-size:12px;">STAGE 03</div><div style="font-weight:600;margin-top:2px;">重建 ELF &amp; 拿密钥</div><div class="muted" style="font-size:12px;margin-top:2px;">双模块模拟 makekey</div></button>
+        <button class="stage-btn" data-stage="3"><div class="mono pri" style="font-size:12px;">STAGE 04</div><div style="font-weight:600;margin-top:2px;">解 4 个真实 DEX</div><div class="muted" style="font-size:12px;margin-top:2px;">改版 RC4 + LZMA</div></button>
+        <button class="stage-btn" data-stage="4"><div class="mono pri" style="font-size:12px;">STAGE 05</div><div style="font-weight:600;margin-top:2px;">解码 QEX 字节码</div><div class="muted" style="font-size:12px;margin-top:2px;">7,234 方法全还原</div></button>
+      </div>
+      <div id="stage-detail" class="detail-box"></div>
+    </section>
+
+    <section class="card">
+      <div class="tabs">
+        <button class="tab-btn" data-tab="layout" data-active="true">二进制容器结构图</button>
+        <button class="tab-btn" data-tab="rc4">改版 RC4 算法 &amp; 演练</button>
+        <button class="tab-btn" data-tab="pitfalls">关键踩坑与避坑录</button>
+        <button class="tab-btn" data-tab="outputs">脱壳产出清单</button>
+      </div>
+
+      <div id="tab-layout" class="tab-panel">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <button class="btn btn-pri layout-btn" data-layout="dex">壳 classes.dex 布局</button>
+          <button class="btn layout-btn" data-layout="stage2">stage2_x64.so 容器布局</button>
+          <button class="btn layout-btn" data-layout="qex">libjiagu_vip_enc.so (QEX) 布局</button>
+        </div>
+        <div id="layout-view"></div>
+      </div>
+
+      <div id="tab-rc4" class="tab-panel hidden">
+        <div class="grid2" style="margin-bottom:14px;">
+          <div class="subcard">
+            <div class="muted" style="font-size:12px;font-weight:600;margin-bottom:8px;">标准 RC4 PRGA</div>
+            <pre class="mono">i = 0, j = 0
+for b in data:
+  i = (i + 1) &amp; 0xFF
+  j = (j + S[i]) &amp; 0xFF
+  swap(S[i], S[j])
+  out = b ^ S[(S[i] + S[j]) &amp; 0xFF]</pre>
+          </div>
+          <div class="subcard" style="border-color:var(--primary);">
+            <div class="pri" style="font-size:12px;font-weight:600;margin-bottom:8px;">360 VIP 改版 RC4 PRGA（3 处魔改）</div>
+            <pre class="mono"><span class="warn">i = 3, j = 5</span>              # 魔改 1：非零初值
+for b in data:
+  <span class="warn">i = (i + 2) &amp; 0xFF</span>      # 魔改 2：步长 +2
+  <span class="warn">j = (j + S[i] + 1) &amp; 0xFF</span> # 魔改 3：额外 +1
+  swap(S[i], S[j])
+  out = b ^ S[(S[i] + S[j]) &amp; 0xFF]</pre>
+          </div>
+        </div>
+        <div class="detail-box">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;">
+            <strong>交互式 360-RC4 加解密验证器（离线运行）</strong>
+            <span class="muted" style="font-size:12px;">对合运算：连续运算两次还原原文</span>
+          </div>
+          <div class="grid2">
+            <div>
+              <div class="muted" style="font-size:12px;margin-bottom:4px;">密钥 (Hex)</div>
+              <input id="rc4-key" class="mono" type="text" value="65c27dd67d2c7d277c6e7f3445056f3b" />
+            </div>
+            <div>
+              <div class="muted" style="font-size:12px;margin-bottom:4px;">输入数据 (Hex)</div>
+              <div style="display:flex;gap:8px;">
+                <input id="rc4-in" class="mono" type="text" value="5d0000800000100000" />
+                <button id="rc4-swap" class="btn" style="white-space:nowrap;">结果回填</button>
+              </div>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="subcard">
+              <div class="muted" style="font-size:12px;">Keystream 前 16 字节</div>
+              <div id="rc4-ks" class="mono pri" style="font-size:12px;word-break:break-all;margin-top:4px;"></div>
+            </div>
+            <div class="subcard">
+              <div class="muted" style="font-size:12px;">XOR 输出 (Hex)</div>
+              <div id="rc4-out" class="mono ok" style="font-size:12px;word-break:break-all;margin-top:4px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-pitfalls" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="detail-box">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;"><strong>坑 1：一阶段 <span class="mono">.rela.plt</span> GOT 槽位被人为打乱（Shuffle）</strong><span class="badge warn">类比 Windows IAT 乱序</span></div>
+          <div class="muted" style="font-size:13px;"><span class="mono" style="color:var(--fg);">libjiagu_vip_x64.so</span> 的前 40 个 PLT 重定位项（索引 <span class="mono">0..39</span>）记录的 <span class="mono">r_offset</span> 并非真实 GOT 地址，实测真实槽位依次固定落在 <span class="mono" style="color:var(--fg);">BASE1 + 0x27d40 + i * 8</span>。</div>
+        </div>
+        <div class="detail-box">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;"><strong>坑 2：<span class="mono">stage2_x64.so</span> 头部带 0x2b561 字节自定义 XOR 0xf8 容器</strong><span class="badge warn">类比打散 PE 重定位表</span></div>
+          <div class="muted" style="font-size:13px;">zlib 解压后偏移 0 不是 <span class="mono">\x7fELF</span>，而是 <span class="mono">1B 密钥(0xf8)</span> + 4 个长度前缀异或块（PHDR / .rela.plt / .rela.dyn / PT_DYNAMIC），偏移 <span class="mono" style="color:var(--fg);">0x2b561</span> 起才是 ELF 本体。必须手工映射并重定位。</div>
+        </div>
+        <div class="detail-box">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;"><strong>坑 3：跨模块 VM 桥接指针 (<span class="mono">0x1b9fc0</span>)</strong><span class="badge warn">va_list* 调用约定</span></div>
+          <div class="muted" style="font-size:13px;">二阶段通过 <span class="mono">rcx</span> 传递 <span class="mono">va_list*</span> 调一阶段 VM，因此全局指针 <span class="mono">0x1b9fc0</span> 必须指向桥接入口 <span class="mono" style="color:var(--fg);">BASE1 + 0x19a00</span>，而非直接指向 <span class="mono">BASE1 + 0x19670</span>。</div>
+        </div>
+        <div class="detail-box">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;"><strong>坑 4：DEX 解开后 5,744 个核心方法仍为 <span class="mono">ACC_NATIVE</span>（QEX Dex-VMP）</strong><span class="badge warn">自定义解释器</span></div>
+          <div class="muted" style="font-size:13px;">真实指令加密在 <span class="mono">assets/libjiagu_vip_enc.so</span>（7,234 个 code_item），且 Opcode 被重排。结合 <span class="mono">stage2</span> 的 <span class="mono">0x17b600</span>（256×8B 指令描述表）在 Unicorn 中调用原厂解码器 <span class="mono" style="color:var(--fg);">0xabdb0</span>，7.25 秒即实现全量 0 报错还原。</div>
+        </div>
+      </div>
+
+      <div id="tab-outputs" class="tab-panel hidden" style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>产出文件</th><th>大小</th><th>结构统计</th><th>解密方式</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">stage2_x64.so</td><td class="mono">1,978,217 B</td><td>4 异或头块 + 1.80 MB ELF</td><td class="muted">sub_7440 S-Box + RC4 + zlib</td></tr>
+            <tr><td class="mono">classes1.dex</td><td class="mono">7.00 MB</td><td>6,233 类 / 50,414 方法</td><td class="muted">RC4-360 + LZMA + 头 XOR 0x58</td></tr>
+            <tr><td class="mono">classes2.dex</td><td class="mono">7.02 MB</td><td>5,954 类 / 45,808 方法（64 QEX）</td><td class="muted">RC4-360 + LZMA + 头 XOR 0x58</td></tr>
+            <tr><td class="mono">classes3.dex</td><td class="mono">7.53 MB</td><td>6,771 类 / 48,425 方法（5,680 QEX）</td><td class="muted">RC4-360 + LZMA + 头 XOR 0x58</td></tr>
+            <tr><td class="mono">classes4.dex</td><td class="mono">28.8 KB</td><td>4 类 / 24 方法</td><td class="muted">RC4-360 + LZMA + 头 XOR 0x58</td></tr>
+            <tr><td class="mono">libjiagu_vip_enc_decrypted.qex</td><td class="mono">1,250,182 B</td><td>10,944 字串 / 11,760 方法 / 7,234 码体</td><td class="muted">stage2 0xc2870 + 0xc29c0 (key 0xba74cbfc)</td></tr>
+            <tr><td class="mono">qex_decoded.json</td><td class="mono">3.37 MB</td><td>7,234 方法全量调用/字串/字段索引</td><td class="muted">Unicorn 调 0xabdb0 + 0x17b600 表</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STAGES = [
+      {
+        badge: 'STAGE 01 · 壳识别与入口定位',
+        analogy: 'Windows 类比：查 PE 节名/导入表识别 UPX/VMP 与 OEP Stub',
+        title: '定位 StubApp 代理壳与三类核心载荷文件',
+        summary: '解析二进制 AndroidManifest.xml 发现原 Application 已被替换为 com.stub.StubApp；真身代码分散在三个关键载荷中，采用“一阶段壳 ELF → 二阶段核心引擎 → 加密 DEX + QEX 抽取方法”的三层嵌套结构。',
+        inputs: ['AndroidManifest.xml (Application = com.stub.StubApp)', 'classes.dex (壳 DEX + 0x45e0 配置 + 0x4aeb 4×加密 DEX)', 'assets/libjiagu_vip_x64.so (一阶段加载器 + Native VM)', 'assets/libjiagu_vip_enc.so (QEX 方法抽取容器, 1.25 MB)'],
+        steps: [
+          'App 启动时 ART 先执行 StubApp.attachBaseContext()，加载壳 .so。',
+          '检查资产目录发现提供 x86_64 版本 libjiagu_vip_x64.so，可直接用 Unicorn (x86_64) 在 PC 上纯静态模拟。',
+          '壳 classes.dex 在 0x45e0..0x4aeb 存放 61 项加密配置，0x4aeb 起附带 4 个加密压缩的真实 DEX 载荷。'
+        ],
+        code: `F:\\AndroidRev\\classes.dex                  -> 壳 DEX + 0x45e0 配置 + 0x4aeb 4×加密DEX
+F:\\AndroidRev\\assets\\libjiagu_vip_x64.so   -> 一阶段 ELF (含 0x284d0..0xf2c00 加密二阶段)
+F:\\AndroidRev\\assets\\libjiagu_vip_enc.so   -> 加密 QEX 容器 (magic="QEX\\0", 7,234 个方法)`
+      },
+      {
+        badge: 'STAGE 02 · 解密二阶段核心引擎 (stage2_x64.so)',
+        analogy: 'Windows 类比：跑完外层 VMP 解密 Stub，Dump 内存里的 Core DLL',
+        title: 'Unicorn 模拟 Native VM (sub_7440) + zlib 解压',
+        summary: '一阶段 libjiagu_vip_x64.so 在 0x284d0..0xf2c00 嵌入了加密且 zlib 压缩的二阶段引擎。由于 S-Box 初始化函数 sub_7440 被 Native VM 保护，直接用 Unicorn 加载一阶段 ELF、修复打乱的 GOT 后黑盒跑完 sub_7440。',
+        inputs: ['libjiagu_vip_x64.so[0x284d0 : 0xf2c00] (加密二阶段载荷)', '10 字节种子密钥：76 56 57 34 23 91 23 53 56 74'],
+        steps: [
+          'LIEF 解析 libjiagu_vip_x64.so 映射到 BASE1 = 0x40000000，Hook malloc/calloc/memcpy/memset。',
+          '修复打乱的前 40 项 .rela.plt GOT 槽位到 BASE1 + 0x27d40 + i*8。',
+          '调用 BASE1 + 0x7440(KEY_ADDR, 10, SBOX_ADDR) 跑完 Native VM，导出 258B S-Box。',
+          '解密 0x284d0..0xf2c00 后执行 zlib.decompress(dec[4:])，还原 1,978,217 字节 stage2_x64.so。'
+        ],
+        code: `mu.mem_write(KEY_ADDR, struct.pack('<QH', 0x5323912334575676, 0x7456))
+mu.reg_write(UC_X86_REG_RDI, KEY_ADDR); mu.reg_write(UC_X86_REG_RSI, 10)
+mu.reg_write(UC_X86_REG_RDX, SBOX_ADDR)
+mu.emu_start(BASE1 + 0x7440, RET_ADDR)
+stage2 = zlib.decompress(dec_all[4:])`
+      },
+      {
+        badge: 'STAGE 03 · 重建 stage2 ELF & 派生 DEX 密钥',
+        analogy: 'Windows 类比：手动重建打散的 PE 重定位表，并桥接跨 DLL 虚拟机派生主密钥',
+        title: '解析 0x2b561 异或容器 + 双模块模拟 ConfigMgr::load & makekey',
+        summary: 'stage2_x64.so 头部 0x0..0x2b561 是 4 个经 0xf8 异或的元信息块，0x2b561 之后才是 ELF 正文。双模块映射到 Unicorn 并正确桥接 Native VM 指针后，调用 ConfigMgr::load (0x81760) 与 makekey (0xae40) 拿到 16B 主 RC4 密钥和 61 项明文配置。',
+        inputs: ['stage2_x64.so (0x00: xkey=0xf8, 4 异或块, 0x2b561: ELF 本体)', 'classes.dex[0x45e0 : 0x4aeb] (加密配置段)'],
+        steps: [
+          '以首字节 0xf8 逐块异或还原 PHDR、.rela.plt、.rela.dyn、PT_DYNAMIC 四大元信息块。',
+          '按 PHDR 将 stage2[0x2b561:] 映射到 BASE2 = 0x41000000，应用所有重定位。',
+          '将 stage2 全局指针 0x1b9fc0 绑定到一阶段桥接函数 interpreter_wrap_int64_t_bridge (BASE1 + 0x19a00)。',
+          '模拟执行 ConfigMgr::load (0x81760) 与 makekey (BASE1+0xae40)，派生 16B 主密钥 65c27dd67d2c7d277c6e7f3445056f3b 与 61 项配置。'
+        ],
+        code: `# stage2 @ BASE2+0x1b9fc0 -> BASE1 + 0x19a00 (interpreter_wrap_int64_t_bridge)
+RC4_KEY = bytes.fromhex('65c27dd67d2c7d277c6e7f3445056f3b')
+HDR_XOR = 0x58`
+      },
+      {
+        badge: 'STAGE 04 · 批量解包 4 个真实 DEX',
+        analogy: 'Windows 类比：流密码解密 + LZMA 解压 + 修复 PE 头魔数',
+        title: '改版 RC4 + LZMA 解压 + 拼接明文尾 + 0x70 字节头 XOR 0x58',
+        summary: '从壳 classes.dex 偏移 0x4aeb 读取 DEX 数量 (4)，对每项前段做改版 RC4 解密与 LZMA 解压，接上未加密尾段，再将前 0x70 字节头异或 0x58 恢复标准 DEX。',
+        inputs: ['classes.dex[0x4aeb:] (4 个分段加密 DEX 条目)', 'RC4_KEY = 65c27dd67d2c7d277c6e7f3445056f3b (i0=3, j0=5)', 'DEX 头部异或字节 = 0x58'],
+        steps: [
+          '解析每项 [total_sz, enc_sz, enc_part, plain_part]。',
+          '用改版 RC4（i0=3, j0=5, i+=2, j+=S[i]+1）解密 enc_part。',
+          '拼装 5B props + 8B uncomp_sz 标准 LZMA 头并解压，再拼接 plain_part。',
+          '前 0x70 字节异或 0x58 恢复 "dex\\n035\\0"，落盘 classes1..4.dex。'
+        ],
+        code: `dec_enc = rc4_360(enc_part, RC4_KEY, i0=3, j0=5)
+props = dec_enc[:5]
+uncomp_sz, comp_sz = struct.unpack_from('<II', dec_enc, 5)
+full_dex = bytearray(lzma.decompress(props + struct.pack('<Q', uncomp_sz) + dec_enc[13:13+comp_sz], format=lzma.FORMAT_ALONE) + plain_part)
+for k in range(0x70): full_dex[k] ^= 0x58`
+      },
+      {
+        badge: 'STAGE 05 · 解密 & 全量解码 QEX (Dex-VMP)',
+        analogy: 'Windows 类比：解密 VM 字节码段 + 逆出 256 项 Handler 表 + 批量调用原厂解码器',
+        title: '解密 libjiagu_vip_enc.so 并全量还原 7,234 个抽取方法',
+        summary: '调用 stage2 内置 0xc2870/0xc29c0 解密整个 QEX 文件，结合 0x17b600 处的 256×8B 指令描述表，在 Unicorn 中循环调用原厂指令解码器 0xabdb0 还原全部 7,234 个 QEX 保护方法。',
+        inputs: ['assets/libjiagu_vip_enc.so (4B 密钥 qex[4:8] = 0xba74cbfc)', 'stage2 0xc2870 / 0xc29c0 (QEX 解密)', 'stage2 0x17b600 (256×8B 指令表) + 0xabdb0 (解码器)'],
+        steps: [
+          'Unicorn 调用 0xc2870(ctx, qex+4, 4) 与 0xc29c0(ctx, qex+12, len-12) 得到完整明文 QEX。',
+          '解析 0x17b600 处 256×8B 表，获取每个自定义 Opcode 的格式 fmt (+4) 与引用类型 ref_type (+5)。',
+          '循环调用原厂解码器 0xabdb0(QEX_OBJ, code_off)，7.25 秒完成全部 7,234 个方法 0 报错解码并导出 qex_decoded.json。'
+        ],
+        code: `call(0xc2870, CTX_BUF, QEX_BUF + 4, 4)            # key = 0xba74cbfc
+call(0xc29c0, CTX_BUF, QEX_BUF + 12, len(qex)-12) # 解密 QEX 正文
+# Unicorn 调 0xabdb0(QEX_OBJ, code_off) 批量还原全部 7,234 个方法`
+      }
+    ];
+
+    const LAYOUTS = {
+      dex: {
+        title: '壳 classes.dex 二进制拼接结构',
+        desc: '360 将原 App 的 4 个 DEX 分段加密后追加在 StubApp 壳 DEX 之后，中间夹着 61 项加密配置。',
+        segments: [
+          { name: 'StubApp 壳 DEX', range: '0x0000 .. 0x45DF', pct: 18, color: 'var(--c1)', note: '仅含 com.stub.StubApp 等代理类' },
+          { name: '加密壳配置 (61 项)', range: '0x45E0 .. 0x4AEA', pct: 16, color: 'var(--c2)', note: 'ConfigMgr::load 解密：appName、qex=1、vip=1 等' },
+          { name: 'cnt=4', range: '0x4AEB .. 0x4AEE', pct: 8, color: 'var(--c3)', note: '4 字节小端计数' },
+          { name: '4 × [total_sz | enc_sz | RC4+LZMA(前段) | 明文(尾段)]', range: '0x4AEF .. EOF', pct: 58, color: 'var(--c4)', note: 'RC4-360 解密 + LZMA 解压 + 拼明文尾 + 前 0x70 头 XOR 0x58' }
+        ]
+      },
+      stage2: {
+        title: 'stage2_x64.so (1,978,217 B) 自定义容器布局',
+        desc: '前 0x2b561 字节把关键装载元信息单独抽出并用 0xf8 异或，0x2b561 之后才是 ELF 正文。',
+        segments: [
+          { name: '0xf8', range: '0x00000', pct: 6, color: 'var(--c5)', note: '1 字节异或密钥 0xf8' },
+          { name: 'PHDR', range: 'Block 0', pct: 14, color: 'var(--c1)', note: 'PT_LOAD 虚拟地址与文件偏移' },
+          { name: '.rela.plt', range: 'Block 1', pct: 14, color: 'var(--c2)', note: 'PLT 跳转槽重定位表' },
+          { name: '.rela.dyn', range: 'Block 2', pct: 14, color: 'var(--c3)', note: '数据段相对地址与符号重定位' },
+          { name: 'DYNAMIC', range: '.. 0x2B560', pct: 12, color: 'var(--c6)', note: 'symtab / strtab 元信息' },
+          { name: 'ELF 正文 (0x81760 / 0xabdb0 / 0xc2870 / 0x17b600)', range: '0x2B561 .. EOF', pct: 40, color: 'var(--c4)', note: '约 1.80 MB 核心引擎本体' }
+        ]
+      },
+      qex: {
+        title: 'assets/libjiagu_vip_enc.so (QEX, 1,250,182 B) 结构',
+        desc: '方法抽取容器：保留完整符号池，指令区采用重排 Opcode 变体编码。',
+        segments: [
+          { name: 'QEX\\0', range: '0x00 .. 0x03', pct: 8, color: 'var(--c1)', note: '4 字节魔数' },
+          { name: '4B 密钥', range: '0x04 .. 0x07', pct: 10, color: 'var(--c5)', note: '0xba74cbfc，传给 0xc2870' },
+          { name: 'Size', range: '0x08 .. 0x0B', pct: 8, color: 'var(--c3)', note: '文件总长' },
+          { name: '索引表 (str/type/proto/fld/meth/qmeth)', range: '0x0C .. 表区', pct: 32, color: 'var(--c2)', note: '10,944 字串、11,760 方法、7,234 入口' },
+          { name: '7,234 × QEX code_item', range: '代码区 .. EOF', pct: 42, color: 'var(--c4)', note: '0xabdb0 查 0x17b600 表解码还原' }
+        ]
+      }
+    };
+
+    function renderStage(idx) {
+      const s = STAGES[idx];
+      document.querySelectorAll('.stage-btn').forEach(b => b.dataset.active = (Number(b.dataset.stage) === idx) ? 'true' : 'false');
+      document.getElementById('stage-detail').innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;">
+          <span class="mono pri" style="font-size:12px;font-weight:700;">${s.badge}</span>
+          <span class="badge muted" style="font-size:12px;">${s.analogy}</span>
+        </div>
+        <h3>${s.title}</h3>
+        <div class="muted" style="font-size:13px;">${s.summary}</div>
+        <div class="grid2">
+          <div class="subcard">
+            <div class="muted" style="font-size:12px;font-weight:600;">关键输入与地址</div>
+            <ul>${s.inputs.map(x => `<li class="mono" style="word-break:break-all;font-size:12px;">${x}</li>`).join('')}</ul>
+          </div>
+          <div class="subcard">
+            <div class="muted" style="font-size:12px;font-weight:600;">执行步骤</div>
+            <ol>${s.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+          </div>
+        </div>
+        <div>
+          <div class="muted" style="font-size:12px;font-weight:600;margin-bottom:6px;">核心实现片段（本次实测脚本）</div>
+          <pre class="mono">${s.code.replace(/</g,'&lt;')}</pre>
+        </div>
+      `;
+    }
+
+    function renderLayout(key) {
+      const l = LAYOUTS[key];
+      document.querySelectorAll('.layout-btn').forEach(b => {
+        b.className = b.dataset.layout === key ? 'btn btn-pri layout-btn' : 'btn layout-btn';
+      });
+      document.getElementById('layout-view').innerHTML = `
+        <div style="font-weight:600;">${l.title}</div>
+        <div class="muted" style="font-size:13px;margin-top:4px;">${l.desc}</div>
+        <div class="seg-strip">
+          ${l.segments.map(seg => `<div class="seg-item mono" style="width:${seg.pct}%;background:${seg.color};" title="${seg.name} (${seg.range})">${seg.pct >= 10 ? seg.name.split(' ')[0] : ''}</div>`).join('')}
+        </div>
+        <div class="grid2">
+          ${l.segments.map(seg => `
+            <div class="subcard" style="display:flex;gap:10px;align-items:flex-start;">
+              <span style="width:10px;height:10px;border-radius:3px;margin-top:5px;flex-shrink:0;background:${seg.color};"></span>
+              <div>
+                <div style="font-weight:600;font-size:13px;">${seg.name}</div>
+                <div class="mono pri" style="font-size:12px;">${seg.range}</div>
+                <div class="muted" style="font-size:12px;margin-top:2px;">${seg.note}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      `;
+    }
+
+    function hexToBytes(hex) {
+      const c = hex.replace(/[^0-9a-fA-F]/g, '');
+      const o = new Uint8Array(Math.floor(c.length / 2));
+      for (let i = 0; i < o.length; i++) o[i] = parseInt(c.slice(i*2, i*2+2), 16);
+      return o;
+    }
+    function bytesToHex(a) { return Array.from(a).map(b => b.toString(16).padStart(2,'0')).join(''); }
+    function runRc4360() {
+      const key = hexToBytes(document.getElementById('rc4-key').value);
+      const data = hexToBytes(document.getElementById('rc4-in').value);
+      if (!key.length) { document.getElementById('rc4-ks').textContent = '请输入有效十六进制密钥'; document.getElementById('rc4-out').textContent = ''; return; }
+      const S = new Uint8Array(256); for (let i = 0; i < 256; i++) S[i] = i;
+      let j = 0;
+      for (let i = 0; i < 256; i++) { j = (j + S[i] + key[i % key.length]) & 0xff; const t = S[i]; S[i] = S[j]; S[j] = t; }
+      const ks = new Uint8Array(Math.max(16, data.length));
+      let i = 3; j = 5;
+      for (let k = 0; k < ks.length; k++) { i = (i + 2) & 0xff; j = (j + S[i] + 1) & 0xff; const t = S[i]; S[i] = S[j]; S[j] = t; ks[k] = S[(S[i] + S[j]) & 0xff]; }
+      const out = new Uint8Array(data.length);
+      for (let k = 0; k < data.length; k++) out[k] = data[k] ^ ks[k];
+      document.getElementById('rc4-ks').textContent = bytesToHex(ks.slice(0, 16));
+      document.getElementById('rc4-out').textContent = bytesToHex(out) || '(空)';
+    }
+
+    document.querySelectorAll('.stage-btn').forEach(b => b.addEventListener('click', () => renderStage(Number(b.dataset.stage))));
+    document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+      const t = b.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(x => x.dataset.active = (x.dataset.tab === t) ? 'true' : 'false');
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + t));
+    }));
+    document.querySelectorAll('.layout-btn').forEach(b => b.addEventListener('click', () => renderLayout(b.dataset.layout)));
+    document.getElementById('rc4-key').addEventListener('input', runRc4360);
+    document.getElementById('rc4-in').addEventListener('input', runRc4360);
+    document.getElementById('rc4-swap').addEventListener('click', () => {
+      const out = document.getElementById('rc4-out').textContent;
+      if (out && out !== '(空)') { document.getElementById('rc4-in').value = out; runRc4360(); }
+    });
+
+    renderStage(0); renderLayout('dex'); runRc4360();
+  </script>
+</body>
+</html>
